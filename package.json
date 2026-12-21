@@ -13,17 +13,18 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "typecheck:gui": "tsc -p gui/tsconfig.json --noEmit",
-    "gui:build": "tsc -p gui/tsconfig.json",
+    "gui:build": "rm -rf gui/dist && mkdir -p gui/dist && node -e 'require(\"fs\").writeFileSync(\"gui/dist/package.json\", JSON.stringify({ type: \"commonjs\" }))' && esbuild gui/init.ts --bundle --platform=node --format=cjs --target=es2022 --outfile=gui/dist/init.js --external:@opencode/plugin --external:@opencode/ui --log-level=warning",
     "test": "bun test test"
   },
   "dependencies": {
-    "opencode-shared": "github:HitalloExiled/opencode-shared#8ae3ab8821139d4663df092b8ff5eaa752c7e63f"
+    "opencode-shared": "github:HitalloExiled/opencode-shared#048798268ce3a31907d996bebd4fd464c0588f32"
   },
   "devDependencies": {
     "@opencode/plugin": "2.6.1",
     "@opencode/schema": "2.6.1",
     "@types/node": "24.12.2",
     "effect": "4.1.0",
+    "esbuild": "^0.28.2",
     "typescript": "5.8.2",
     "zod": "4.6.7"
   }

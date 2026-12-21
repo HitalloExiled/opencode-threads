@@ -10,7 +10,13 @@
     "outDir": "dist",
     "rootDir": ".",
     "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    "baseUrl": ".",
+    "paths": {
+      "opencode-shared/gui-psychoscript": [
+        "../node_modules/opencode-shared/dist/psychoscript/index.d.ts"
+      ]
+    }
   },
   "files": ["../node_modules/@opencode/plugin/gui-experimental/opencode.d.ts"],
   "include": ["**/*.ts"],
