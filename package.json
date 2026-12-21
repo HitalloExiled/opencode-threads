@@ -17,7 +17,7 @@
     "test": "bun test test"
   },
   "dependencies": {
-    "opencode-shared": "github:HitalloExiled/opencode-shared#048798268ce3a31907d996bebd4fd464c0588f32"
+    "opencode-shared": "github:HitalloExiled/opencode-shared#3e87528d8e0db89b4b53b7734e94ad86ce8f54db"
   },
   "devDependencies": {
     "@opencode/plugin": "2.6.1",
