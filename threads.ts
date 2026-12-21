@@ -30,6 +30,7 @@ import {
   type MessageRow,
   type StoreError,
 } from "./src/store.js";
+import { emitThreadChange } from "./src/events.js";
 import { notificationLocale, tn, type NotificationLocale } from "./src/notifications.js";
 
 type ToolResult = { content: string; metadata?: Record<string, unknown> };
@@ -183,6 +184,9 @@ export function sendTool(ctx: Ctx) {
           : tn(loc, "notice.reply", fromLabel);
         await wakeRecipient(ctx, to, notice);
 
+        // The GUI chat learns about the new message through the `changed` event.
+        emitThreadChange({ messageID: result.message.id });
+
         return {
           content: tn(loc, "send.sent", to, result.message.id),
           metadata: { messageId: result.message.id, to },
@@ -262,6 +266,8 @@ export function inboxTool(ctx: Ctx) {
         if (messages.length === 0) {
           return { content: tn(loc, "inbox.none"), metadata: { count: 0 } };
         }
+        // The recipient read the messages: the GUI's read flags follow.
+        emitThreadChange({});
         const sessions = await listSessions(ctx, 100);
         const label = (id: string) => sessionLabel(sessions, id);
         const lines = messages.map((m) => renderMessage(loc, m, label));

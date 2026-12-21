@@ -11,9 +11,12 @@
  *   / tools.threads.log (one "threads" group in the catalog).
  * - Regular sessions: the underscored names (threads_send, …) keep matching
  *   existing permission rules.
+ * - RPC: `opencode.threads` serves the GUI chat over the same threads.db.
  * - GUI: the global chat (./gui), over the same SQLite threads.db.
  */
 import { Plugin } from "@opencode/plugin";
+import { onThreadChange } from "./src/events.js";
+import { createRpcHandlers, ThreadsRpc } from "./src/rpc.js";
 import {
   THREADS_NAMESPACE,
   inboxTool,
@@ -41,10 +44,18 @@ export async function registerTools(ctx: Ctx) {
 export default Plugin.define({
   id: "threads",
   async setup(ctx) {
-    // Tools are registered here; the RPC and GUI land in later steps.
+    // RPC first: tool writes publish through its `changed` event, so the bus
+    // listener must exist before anything can write.
+    const rpcRegistration = await ctx.rpc.register(ThreadsRpc, createRpcHandlers(ctx));
+    const offThreadChange = onThreadChange((change) => {
+      void rpcRegistration.events.emit("changed", change).catch(() => undefined);
+    });
+
     const registrations = await Promise.all([registerTools(ctx)]);
 
     return async () => {
+      offThreadChange();
+      await rpcRegistration.dispose().catch(() => undefined);
       for (const registration of registrations) {
         await registration.dispose().catch(() => undefined);
       }
