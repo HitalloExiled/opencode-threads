@@ -13,6 +13,9 @@
  * chips. No topics, groups or threads.
  */
 
+// See gui/rpc.ts: the desktop GUI loader rejects `export =`; the IIFE keeps
+// top-level names file-local for tsc and `module.exports` for the host.
+(function () {
 const ui = require("@opencode/ui");
 
 /** Per-session identity colours (the app's avatar palette, hashed by session id). */
@@ -253,4 +256,5 @@ function createChatBody(deps: ChatBodyDeps) {
   return { render, load };
 }
 
-export = { createChatBody };
+module.exports = { createChatBody };
+})();

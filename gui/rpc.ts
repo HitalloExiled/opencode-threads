@@ -7,6 +7,12 @@
  * output has an `output` key of its own).
  */
 
+// The desktop GUI loader parses these .ts sources with an erasable-syntax-only
+// transpiler and rejects `export =` (it accepts `export default` /
+// `module.exports =`). The IIFE keeps every top-level name file-local, so tsc
+// (CommonJS, no module syntax -> scripts) sees no cross-file collisions and the
+// emitted CommonJS keeps the `module.exports` shape the host expects.
+(function () {
 const RPC_ID = "opencode.threads";
 
 /**
@@ -55,4 +61,5 @@ function rpcErrorMessage(e: unknown): string {
   return String(e);
 }
 
-export = { createRpc, rpcErrorMessage, RPC_ID };
+module.exports = { createRpc, rpcErrorMessage, RPC_ID };
+})();

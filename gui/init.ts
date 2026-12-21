@@ -10,13 +10,16 @@
  * render and is registered once.
  */
 
+// See gui/rpc.ts: the desktop GUI loader rejects `export =`; the IIFE keeps
+// top-level names file-local for tsc and `module.exports` for the host.
+(function () {
 const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
 
 const { createRpc } = require("./rpc");
 const { createChatBody } = require("./body");
 
-export = plugin.defineWindow((ctx) => {
+module.exports = plugin.defineWindow((ctx) => {
   const { Sessions, Server, Servers, Dialog, I18n } = ctx.services;
 
   const T: TFunc = (key, args) => I18n.T(key, args);
@@ -74,7 +77,12 @@ export = plugin.defineWindow((ctx) => {
   // `sidebar.section` is the starting guess.
   ctx.AddSlot({
     id: "sidebar-entry",
-    at: "sidebar.section",
+    // Empirical (desktop 2.6.4, layout=Sidebar, mapped on screen in s10):
+    // sidebar.section renders at the TOP of the section group (above
+    // Automations) and `order` does not move it against the built-in items;
+    // sidebar.footer lands at the window bottom. Rafael chose sidebar.header
+    // (the top strip) for the entry.
+    at: "sidebar.header",
     render: (view) =>
       ui.row(
         { w: "full", gap: 8, align: "center", py: 6, px: 8, radius: 6, hover: "surface-hover", press: "surface-press" },
@@ -107,3 +115,4 @@ export = plugin.defineWindow((ctx) => {
     if (Dialog.IsOpen("chat")) void body.load();
   });
 });
+})();
