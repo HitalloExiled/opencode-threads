@@ -1,0 +1,21 @@
+{
+  "chat.title": "Threads",
+  "chat.subtitle": "Mensagens diretas entre as sessões",
+  "sidebar.label": "Threads",
+  "sidebar.help": "Abre as mensagens diretas entre as sessões",
+  "loading": "Carregando…",
+  "empty.title": "Nenhuma mensagem ainda",
+  "empty.hint": "As sessões conversam por threads.send — as mensagens aparecem aqui.",
+  "loadError": "Falha ao carregar as mensagens",
+  "refresh": "Atualizar",
+  "messageCount.one": "{{count}} mensagem",
+  "messageCount.other": "{{count}} mensagens",
+  "chip.read": "lida",
+  "chip.unread": "não lida",
+  "chip.noReply": "sem resposta",
+  "replyTo": "em resposta a",
+  "replyNotFound": "a mensagem original não está no histórico",
+  "showMore": "ver mais",
+  "showLess": "ver menos",
+  "time.now": "agora"
+}

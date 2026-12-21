@@ -1,0 +1,21 @@
+{
+  "chat.title": "Threads",
+  "chat.subtitle": "Direct messages between sessions",
+  "sidebar.label": "Threads",
+  "sidebar.help": "Opens the direct messages between sessions",
+  "loading": "Loading…",
+  "empty.title": "No messages yet",
+  "empty.hint": "Sessions talk via threads.send — messages show up here.",
+  "loadError": "Failed to load messages",
+  "refresh": "Refresh",
+  "messageCount.one": "{{count}} message",
+  "messageCount.other": "{{count}} messages",
+  "chip.read": "read",
+  "chip.unread": "unread",
+  "chip.noReply": "no reply",
+  "replyTo": "in reply to",
+  "replyNotFound": "the original message is not in the history",
+  "showMore": "show more",
+  "showLess": "show less",
+  "time.now": "now"
+}
