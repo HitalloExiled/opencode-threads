@@ -57,9 +57,12 @@ gui/dist/                BUILT GUI artifact (gitignored) — what the service lo
 - **Threadless Phase 1.** No thread column, no topic, no groups. `replyTo` is a
   pure citation of a message, never thread inheritance. Phase 2 adds threads by
   additive migration only.
-- **Prefix-cache safe.** Nothing dynamic goes into `system`: the notice lives in
-  the history (synthetic) and the agent pulls by tool. No `context`/`compaction`
-  injection in Phase 1.
+- **Prefix-cache safe.** Nothing dynamic goes into `system`: the wake notice
+  lives in the history (synthetic) and the agent pulls by tool. The only
+  injection is the STATIC guidance block (`src/inject.ts`,
+  `THREADS_SYSTEM_NOTE`), pushed byte-identical in `context` AND `compaction`
+  (the compaction request shares the agent-loop system; divergence re-prefills
+  the whole conversation). `test/inject.test.ts` enforces the contract.
 - **Wake is immediate.** Every send wakes the recipient via
   `ctx.session.synthetic({ resume: true })` (fallback `prompt` + `queue`), with
   coalescence when the session is busy.

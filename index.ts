@@ -16,6 +16,7 @@
  */
 import { Plugin } from "@opencode/plugin";
 import { onThreadChange } from "./src/events.js";
+import { onCompaction, onContext } from "./src/inject.js";
 import { createRpcHandlers, ThreadsRpc } from "./src/rpc.js";
 import {
   THREADS_NAMESPACE,
@@ -53,8 +54,17 @@ export default Plugin.define({
 
     const registrations = await Promise.all([registerTools(ctx)]);
 
+    // Static guidance block so the agent answers direct messages naturally
+    // (wake → pull → reply as a peer). The compaction request is built with the
+    // SAME system as the agent loop: both hooks push byte-identical text, or the
+    // provider re-prefills the whole conversation (prefix-cache contract).
+    const contextHook = await ctx.session.hook("context", (event) => onContext(event));
+    const compactionHook = await ctx.session.hook("compaction", (event) => onCompaction(event));
+
     return async () => {
       offThreadChange();
+      await compactionHook.dispose().catch(() => undefined);
+      await contextHook.dispose().catch(() => undefined);
       await rpcRegistration.dispose().catch(() => undefined);
       for (const registration of registrations) {
         await registration.dispose().catch(() => undefined);
