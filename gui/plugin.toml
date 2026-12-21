@@ -1,0 +1,7 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "threads"
+name = "Threads"
+version = "0.1.0"
+contract = "1.21"
+description = "Direct communication between agent sessions: a global chat over messages and notices"
+capabilities = ["server-write"]

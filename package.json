@@ -1,0 +1,30 @@
+{
+  "name": "opencode-threads",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Threads plugin for OpenCode: direct communication between agent sessions (threads.send / threads.sessions / threads.inbox / threads.log) and a Psychoscript chat GUI (./gui-experimental), both over a dedicated SQLite threads.db.",
+  "exports": {
+    ".": {
+      "import": "./index.ts"
+    },
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "typecheck:gui": "tsc -p gui/tsconfig.json --noEmit",
+    "gui:build": "tsc -p gui/tsconfig.json",
+    "test": "bun test test"
+  },
+  "dependencies": {
+    "opencode-shared": "github:HitalloExiled/opencode-shared#8ae3ab8821139d4663df092b8ff5eaa752c7e63f"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.6.1",
+    "@opencode/schema": "2.6.1",
+    "@types/node": "24.12.2",
+    "effect": "4.1.0",
+    "typescript": "5.8.2",
+    "zod": "4.6.7"
+  }
+}
