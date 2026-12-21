@@ -11,17 +11,43 @@
  *   / tools.threads.log (one "threads" group in the catalog).
  * - Regular sessions: the underscored names (threads_send, …) keep matching
  *   existing permission rules.
- * - GUI: the global chat (./gui-experimental), over the same SQLite threads.db.
+ * - GUI: the global chat (./gui), over the same SQLite threads.db.
  */
 import { Plugin } from "@opencode/plugin";
+import {
+  THREADS_NAMESPACE,
+  inboxTool,
+  logTool,
+  sendTool,
+  sessionsTool,
+} from "./threads.js";
+
+type Ctx = Plugin.Context;
+
+/** Register the threads.* tools under their catalog group. */
+export async function registerTools(ctx: Ctx) {
+  return ctx.tool.transform((editor) => {
+    // editor.namespace() only labels the catalog group; the per-tool
+    // options.namespace is what actually prefixes the qualified name
+    // (tools.threads.*) in Code Mode.
+    editor.namespace(THREADS_NAMESPACE);
+    editor.add({ ...sendTool(ctx), options: { namespace: "threads" } });
+    editor.add({ ...sessionsTool(ctx), options: { namespace: "threads" } });
+    editor.add({ ...inboxTool(ctx), options: { namespace: "threads" } });
+    editor.add({ ...logTool(ctx), options: { namespace: "threads" } });
+  });
+}
 
 export default Plugin.define({
   id: "threads",
   async setup(ctx) {
-    // Tools, RPC and session hooks are registered in the steps that follow
-    // (store, tools, notifications, RPC). This skeleton verifies the plugin
-    // loads and disposes cleanly.
-    void ctx;
-    return async () => {};
+    // Tools are registered here; the RPC and GUI land in later steps.
+    const registrations = await Promise.all([registerTools(ctx)]);
+
+    return async () => {
+      for (const registration of registrations) {
+        await registration.dispose().catch(() => undefined);
+      }
+    };
   },
 });
