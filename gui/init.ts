@@ -1,11 +1,109 @@
-// Threads window half (Psychoscript) — skeleton.
-//
-// The direct-chat GUI lands in step 7 (sidebar entry + overlay + bubbles).
-// This skeleton verifies the tsc CommonJS build and the contract typing:
-// `require`/`module.exports` are ambient-typed by opencode.d.ts, and the
-// contract types (PluginLibrary, WindowContext, …) are ambient globals.
-const plugin = require("@opencode/plugin");
+/**
+ * Threads window half (Psychoscript): the global chat. A sidebar entry opens
+ * the overlay dialog; the dialog renders the direct-message timeline (body.ts)
+ * over the server's `opencode.threads` RPC (rpc.ts). One implementation per
+ * surface keeps the chat in one place; this file wires it to the host, the load
+ * triggers and the locale.
+ *
+ * The dialog title is static, so it is re-registered on locale change
+ * (withdraw + re-add, the official pattern). The sidebar slot has a dynamic
+ * render and is registered once.
+ */
 
-module.exports = plugin.defineWindow((ctx) => {
-  void ctx;
+const plugin = require("@opencode/plugin");
+const ui = require("@opencode/ui");
+
+const { createRpc } = require("./rpc");
+const { createChatBody } = require("./body");
+
+export = plugin.defineWindow((ctx) => {
+  const { Sessions, Server, Servers, Dialog, I18n } = ctx.services;
+
+  const T: TFunc = (key, args) => I18n.T(key, args);
+
+  /* ---------- bound server ---------- */
+
+  // The chat talks to the server that runs the threads plugin: the routed
+  // session's server, else the window's current server, else the default.
+  function getServer(): string | null {
+    const routed = Sessions.Routed();
+    if (routed) return routed.serverId;
+    return Servers.Current() ?? null;
+  }
+
+  function getDirectory(): string {
+    const routed = Sessions.Routed();
+    return routed ? routed.directory ?? "" : "";
+  }
+
+  /* ---------- chat body ---------- */
+
+  const api = createRpc(Server, getServer, getDirectory);
+  const body = createChatBody({ ctx, api, T });
+
+  /* ---------- registration ---------- */
+
+  let chatReg: Contribution | null = null;
+
+  function register(): void {
+    // Keep the chat open across a locale change: remember, withdraw, re-add,
+    // reopen. The body's loaded messages live in its closure, so no reload.
+    const wasOpen = chatReg != null && Dialog.IsOpen("chat");
+    if (chatReg != null) chatReg.Withdraw();
+    chatReg = ctx.AddDialog({
+      id: "chat",
+      title: T("chat.title"),
+      size: "fullscreen",
+      render: (view) => body.render(view),
+      onDismiss: () => {
+        Dialog.Close();
+      },
+    });
+    if (wasOpen) Dialog.Open("chat");
+  }
+
+  register();
+  I18n.Changed.Connect(() => {
+    register();
+  });
+
+  /* ---------- sidebar entry ---------- */
+
+  // A row in the sidebar that opens the global chat overlay. Which sidebar
+  // slot renders below Automation is mapped empirically on the desktop (s10);
+  // `sidebar.section` is the starting guess.
+  ctx.AddSlot({
+    id: "sidebar-entry",
+    at: "sidebar.section",
+    render: (view) =>
+      ui.row(
+        { w: "full", gap: 8, align: "center", py: 6, px: 8, radius: 6, hover: "surface-hover", press: "surface-press" },
+        {
+          key: "threads-sidebar-entry",
+          focusable: true,
+          label: T("sidebar.label"),
+          help: T("sidebar.help"),
+          onPress: view.Handler(() => {
+            Dialog.Open("chat");
+            void body.load();
+          }),
+        },
+        [
+          ui.icon("message-circle", { size: 14, color: "text-weak" }),
+          ui.text(T("sidebar.label"), { size: 13, color: "text-base" }),
+        ],
+      ),
+  });
+
+  /* ---------- load triggers ---------- */
+
+  // Refresh the chat while it is open when the routing or the server
+  // connection changes. Opening the chat (sidebar entry) loads it directly.
+  Sessions.RoutedChanged.Connect(() => {
+    if (Dialog.IsOpen("chat")) void body.load();
+  });
+
+  Server.Connected.Connect(() => {
+    if (Dialog.IsOpen("chat")) void body.load();
+  });
 });

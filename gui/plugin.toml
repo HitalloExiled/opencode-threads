@@ -3,5 +3,8 @@ id = "threads"
 name = "Threads"
 version = "0.1.0"
 contract = "1.21"
+# The GUI is TypeScript (gui/*.ts) compiled to CommonJS by tsc into gui/dist/
+# (gitignored); `entry` is relative to this folder, so it points at dist/init.js.
+entry = "dist/init.js"
 description = "Direct communication between agent sessions: a global chat over messages and notices"
 capabilities = ["server-write"]
