@@ -15,6 +15,7 @@ import type { Plugin } from "@opencode/plugin";
 import type { RpcHandlers } from "@opencode/plugin/promise/rpc";
 import { Rpc } from "@opencode/schema/rpc";
 import { Schema } from "effect";
+import { identityLabel, modelLabel, type SessionIdentity } from "./identity.js";
 import { requireStore, timeline as timelineRows, type TimelineRow } from "./store.js";
 
 type Ctx = Plugin.Context;
@@ -74,8 +75,8 @@ function clamp(value: number | undefined, fallback: number, min: number, max: nu
 }
 
 /**
- * Map session ids to short labels (title, else directory basename, else id) so
- * the GUI can name the sender/recipient without resolving sessions itself.
+ * Map session ids to identity labels (`agent (model) - session`, Rafael/s10)
+ * so the GUI can name the sender/recipient without resolving sessions itself.
  * Sessions beyond the list (or on another server) fall back to their id.
  */
 async function sessionLabels(ctx: Ctx): Promise<Map<string, string>> {
@@ -84,9 +85,14 @@ async function sessionLabels(ctx: Ctx): Promise<Map<string, string>> {
     const res = await ctx.session.list({ order: "desc", limit: 500 });
     for (const s of res.data ?? []) {
       const id = String(s.id);
-      const title = s.title ? String(s.title) : "";
-      const dir = s.location?.directory ? String(s.location.directory) : "";
-      map.set(id, title || (dir.split("/").pop() || dir) || id);
+      const entry: SessionIdentity = {
+        id,
+        title: s.title ? String(s.title) : "",
+        agent: s.agent ? String(s.agent) : "",
+        directory: s.location?.directory ? String(s.location.directory) : "",
+        model: modelLabel(s.model as { id?: unknown; variant?: unknown } | undefined),
+      };
+      map.set(id, identityLabel(entry, id));
     }
   } catch {
     // Labels unavailable: the handler falls back to session ids.

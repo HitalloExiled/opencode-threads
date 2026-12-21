@@ -31,6 +31,7 @@ import {
   type StoreError,
 } from "./src/store.js";
 import { emitThreadChange } from "./src/events.js";
+import { identityLabel, modelLabel, type SessionIdentity } from "./src/identity.js";
 import { notificationLocale, tn, type NotificationLocale } from "./src/notifications.js";
 
 type ToolResult = { content: string; metadata?: Record<string, unknown> };
@@ -71,7 +72,7 @@ function storeErrorText(loc: NotificationLocale, error: StoreError): string {
 /* Session helpers                                                      */
 /* ------------------------------------------------------------------ */
 
-type SessionEntry = { id: string; title: string; agent: string; directory: string };
+type SessionEntry = SessionIdentity;
 
 /** List sessions (newest first) as plain entries for the agent. */
 async function listSessions(ctx: Ctx, limit: number): Promise<SessionEntry[]> {
@@ -82,19 +83,16 @@ async function listSessions(ctx: Ctx, limit: number): Promise<SessionEntry[]> {
       title: s.title ? String(s.title) : "",
       agent: s.agent ? String(s.agent) : "",
       directory: s.location?.directory ? String(s.location.directory) : "",
+      model: modelLabel(s.model as { id?: unknown; variant?: unknown } | undefined),
     }));
   } catch {
     return [];
   }
 }
 
-/** A short human label for a session: title, else directory basename, else id. */
+/** A short human label for a session: `agent (model) - session`, with fallbacks. */
 function sessionLabel(sessions: SessionEntry[], id: string): string {
-  const found = sessions.find((s) => s.id === id);
-  if (!found) return id;
-  if (found.title) return found.title;
-  if (found.directory) return found.directory.split("/").pop() || found.directory;
-  return id;
+  return identityLabel(sessions.find((s) => s.id === id), id);
 }
 
 /** Verify a session exists; returns true when `sessionID` resolves. */
@@ -225,7 +223,7 @@ export function sessionsTool(ctx: Ctx) {
         const project = s.directory.split("/").pop() || s.directory || "?";
         const currentTag = s.id === current ? ` ${tn(loc, "sessions.current")}` : "";
         const title = s.title ? ` · ${s.title}` : "";
-        const agent = s.agent ? ` · ${s.agent}` : "";
+        const agent = s.agent ? ` · ${s.agent}${s.model ? ` (${s.model})` : ""}` : "";
         return `- ${s.id} · ${project}${agent}${title}${currentTag}`;
       });
 
