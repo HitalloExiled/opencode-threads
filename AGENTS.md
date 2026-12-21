@@ -105,8 +105,18 @@ Run from the plugin directory (`plugins/threads/`):
 
 ```bash
 npm install --legacy-peer-deps   # once
-bun run gui:build                # tsc -p gui/tsconfig.json → gui/dist/*.js
+bun run gui:build                # esbuild bundle → gui/dist/init.js (single CJS file)
 ```
+
+`gui:build` bundles with esbuild (`--format=cjs`, `@opencode/plugin` and
+`@opencode/ui` external): the desktop GUI VM resolves only host modules and
+relative paths, so `opencode-shared/gui-psychoscript` must be inlined at build
+time, never `require`d at runtime. Because the package is `type: module`,
+`gui/package.json` and `gui/dist/package.json` (written by the build) declare
+`type: commonjs` so esbuild treats the sources and the outfile as CJS. After
+any `npm install` in this directory, re-link `opencode-shared` to the working
+tree (`ln -s ../../../shared node_modules/opencode-shared`): the install
+replaces the symlink with a git tarball that lacks local changes.
 
 There is no separate "server" build — the tools (`index.ts`/`threads.ts`/
 `src/store.ts`) are consumed as TypeScript directly by the Bun runtime.

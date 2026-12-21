@@ -30,3 +30,27 @@ interface ThreadsRpcClient {
 
 /** The localized-string function the body receives (`I18n.T`). */
 type TFunc = (key: string, args?: Record<string, any>) => string;
+
+/** One participant of a conversation group, as the list row renders it (gui/groups.ts). */
+interface GroupParticipant {
+  id: string;
+  /** `agent (model) - title` label, mirrored from the server's identity. */
+  label: string;
+  /** Project name (directory basename); "" when unknown. */
+  project: string;
+}
+
+/** A conversation group: the participant pair, metadata and activity counters (gui/groups.ts). */
+interface ConversationGroup {
+  /** Sorted participant ids joined with "|". */
+  key: string;
+  participants: GroupParticipant[];
+  /** Messages addressed to the viewer that the viewer has not read. */
+  unread: number;
+  /** Newest createdAt in the group (ISO). */
+  lastAt: string;
+  /** Message count in the group. */
+  count: number;
+  /** Whether the group's newest message was sent without expecting a reply. */
+  noReply: boolean;
+}
