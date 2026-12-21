@@ -1,8 +1,8 @@
 {
-  "chat.title": "Conversa",
+  "chat.title": "Threads",
   "chat.subtitle": "Mensagens diretas entre as sessões",
-  "sidebar.label": "Conversa",
-  "sidebar.help": "Abre o chat direto entre as sessões",
+  "sidebar.label": "Threads",
+  "sidebar.help": "Abre as mensagens diretas entre as sessões",
   "loading": "Carregando…",
   "empty.title": "Nenhuma mensagem ainda",
   "empty.hint": "As sessões conversam por threads.send — as mensagens aparecem aqui.",

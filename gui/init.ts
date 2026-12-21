@@ -72,9 +72,8 @@ module.exports = plugin.defineWindow((ctx) => {
 
   /* ---------- sidebar entry ---------- */
 
-  // A row in the sidebar that opens the global chat overlay. Which sidebar
-  // slot renders below Automation is mapped empirically on the desktop (s10);
-  // `sidebar.section` is the starting guess.
+  // A row in the sidebar that opens the global Threads overlay. The slot and
+  // the label were mapped/renamed on the desktop (s10, Rafael).
   ctx.AddSlot({
     id: "sidebar-entry",
     // Empirical (desktop 2.6.4, layout=Sidebar, mapped on screen in s10):
@@ -97,7 +96,9 @@ module.exports = plugin.defineWindow((ctx) => {
           }),
         },
         [
-          ui.icon("message-circle", { size: 14, color: "text-weak" }),
+          // Plugin-owned icon (gui/icons/threads.svg wins over the app's,
+          // contract 1.21): two bubbles = direct messages between sessions.
+          ui.icon("threads", { size: 14, color: "text-weak" }),
           ui.text(T("sidebar.label"), { size: 13, color: "text-base" }),
         ],
       ),
