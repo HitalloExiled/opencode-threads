@@ -49,6 +49,7 @@ function createRpc(
   }
   return {
     timeline: (input) => call("timeline", input) as Promise<ThreadMessage[]>,
+    setNickname: (input) => call("setNickname", input) as Promise<NicknameResult>,
   };
 }
 

@@ -24,9 +24,12 @@ import {
   enqueue,
   loadMessage,
   log as logRows,
+  MAX_NICKNAME_LENGTH,
   MAX_TEXT_LENGTH,
+  nicknameMap,
   pull,
   requireStore,
+  setNickname,
   type MessageRow,
   type StoreError,
 } from "./src/store.js";
@@ -90,9 +93,12 @@ async function listSessions(ctx: Ctx, limit: number): Promise<SessionEntry[]> {
   }
 }
 
-/** A short human label for a session: `agent (model) - session`, with fallbacks. */
-function sessionLabel(sessions: SessionEntry[], id: string): string {
-  return identityLabel(sessions.find((s) => s.id === id), id);
+/**
+ * A short human label for a session: the nickname when set (creative identity),
+ * otherwise `agent (model) - session`, with fallbacks.
+ */
+function sessionLabel(sessions: SessionEntry[], id: string, nicknames: Map<string, string>): string {
+  return nicknames.get(id) ?? identityLabel(sessions.find((s) => s.id === id), id);
 }
 
 /** Verify a session exists; returns true when `sessionID` resolves. */
@@ -176,7 +182,7 @@ export function sendTool(ctx: Ctx) {
 
         // Wake the recipient with a localized notice naming the sender.
         const sessions = await listSessions(ctx, 100);
-        const fromLabel = sessionLabel(sessions, from);
+        const fromLabel = sessionLabel(sessions, from, nicknameMap(store.db));
         const notice = result.message.no_reply
           ? tn(loc, "notice.noreply", fromLabel)
           : tn(loc, "notice.reply", fromLabel);
@@ -219,12 +225,21 @@ export function sessionsTool(ctx: Ctx) {
         return { content: tn(loc, "sessions.none"), metadata: { count: 0 } };
       }
 
+      let nicknames = new Map<string, string>();
+      try {
+        nicknames = nicknameMap((await requireStore()).db);
+      } catch {
+        /* No store: rows render without the nickname tag. */
+      }
+
       const lines = sessions.map((s) => {
         const project = s.directory.split("/").pop() || s.directory || "?";
         const currentTag = s.id === current ? ` ${tn(loc, "sessions.current")}` : "";
         const title = s.title ? ` · ${s.title}` : "";
         const agent = s.agent ? ` · ${s.agent}${s.model ? ` (${s.model})` : ""}` : "";
-        return `- ${s.id} · ${project}${agent}${title}${currentTag}`;
+        const nickname = nicknames.get(s.id);
+        const nicknameTag = nickname ? ` · ${nickname}` : "";
+        return `- ${s.id}${nicknameTag} · ${project}${agent}${title}${currentTag}`;
       });
 
       return {
@@ -267,7 +282,8 @@ export function inboxTool(ctx: Ctx) {
         // The recipient read the messages: the GUI's read flags follow.
         emitThreadChange({});
         const sessions = await listSessions(ctx, 100);
-        const label = (id: string) => sessionLabel(sessions, id);
+        const nicknames = nicknameMap(store.db);
+        const label = (id: string) => sessionLabel(sessions, id, nicknames);
         const lines = messages.map((m) => renderMessage(loc, m, label));
         return {
           content: [tn(loc, "inbox.header", messages.length), ...lines].join("\n"),
@@ -315,7 +331,8 @@ export function logTool(ctx: Ctx) {
           return { content: tn(loc, "log.none"), metadata: { count: 0 } };
         }
         const sessions = await listSessions(ctx, 100);
-        const label = (id: string) => sessionLabel(sessions, id);
+        const nicknames = nicknameMap(store.db);
+        const label = (id: string) => sessionLabel(sessions, id, nicknames);
         // Newest-first is the store order; render oldest-first for chat reading.
         const lines = [...rows].reverse().map((m) => {
           const tags: string[] = [];
@@ -327,6 +344,51 @@ export function logTool(ctx: Ctx) {
         return {
           content: [tn(loc, "log.header", limit), ...lines].join("\n"),
           metadata: { count: rows.length, session: sessionID },
+        };
+      } catch (error) {
+        return fail(tn(loc, "error.store", errorText(error)));
+      }
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* rename (nickname)                                                   */
+/* ------------------------------------------------------------------ */
+
+const renameInput = z.object({
+  name: z.string().describe("New nickname for this session."),
+});
+
+/**
+ * Gives the CALLING session a creative nickname (self-only: there is no target
+ * parameter — agents name themselves). The nickname is tied to the session id
+ * and replaces the default `agent (model) - title` identity everywhere in
+ * threads; the GUI can remove it (empty prompt) and rename any session.
+ */
+export function renameTool(ctx: Ctx) {
+  return {
+    name: "rename",
+    description: "Give this session a nickname; it replaces the default identity everywhere.",
+    input: renameInput,
+    async execute(input: z.infer<typeof renameInput>, toolCtx: ToolContext): Promise<ToolResult> {
+      const loc = await locale(ctx);
+      const sessionID = String(toolCtx.sessionID);
+      const name = input.name.trim();
+
+      if (!name) return fail(tn(loc, "error.empty_nickname"));
+      if (name.length > MAX_NICKNAME_LENGTH) {
+        return fail(tn(loc, "error.nickname_too_long", MAX_NICKNAME_LENGTH));
+      }
+
+      try {
+        const store = await requireStore();
+        setNickname(store.db, sessionID, name);
+        // The GUI chat repaints through the `changed` event.
+        emitThreadChange({});
+        return {
+          content: tn(loc, "rename.done", name),
+          metadata: { nickname: name },
         };
       } catch (error) {
         return fail(tn(loc, "error.store", errorText(error)));

@@ -9,14 +9,18 @@
 
 import { describe, expect, test, beforeEach } from "bun:test";
 import {
+  deleteNickname,
   enqueue,
   initSchema,
   loadMessage,
   log,
   markRead,
+  MAX_NICKNAME_LENGTH,
+  nicknameMap,
   openStoreAt,
   pull,
   rateLimited,
+  setNickname,
   timeline,
   unreadCount,
   MAX_TEXT_LENGTH,
@@ -201,5 +205,96 @@ describe("timeline", () => {
     const rows = timeline(db, { limit: 3 });
     expect(rows).toHaveLength(3);
     expect(rows.map((r) => r.text)).toEqual(["m2", "m3", "m4"]);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Nicknames (creative identity)                                       */
+/* ------------------------------------------------------------------ */
+
+describe("nicknames", () => {
+  test("the cap is a pinned product decision", () => {
+    expect(MAX_NICKNAME_LENGTH).toBe(32);
+  });
+
+  test("set then read through the map", () => {
+    expect(nicknameMap(db).size).toBe(0);
+    setNickname(db, "A", "Falcão Veloz");
+    expect(nicknameMap(db).get("A")).toBe("Falcão Veloz");
+    expect(nicknameMap(db).size).toBe(1);
+  });
+
+  test("set replaces the previous nickname for the same session", () => {
+    setNickname(db, "A", "first");
+    setNickname(db, "A", "second");
+    const map = nicknameMap(db);
+    expect(map.size).toBe(1);
+    expect(map.get("A")).toBe("second");
+  });
+
+  test("nicknames are independent per session", () => {
+    setNickname(db, "A", "alpha-name");
+    setNickname(db, "B", "beta-name");
+    expect(nicknameMap(db).get("A")).toBe("alpha-name");
+    expect(nicknameMap(db).get("B")).toBe("beta-name");
+  });
+
+  test("delete removes the nickname (idempotent); identity falls back", () => {
+    setNickname(db, "A", "temporary");
+    deleteNickname(db, "A");
+    deleteNickname(db, "A");
+    expect(nicknameMap(db).has("A")).toBe(false);
+  });
+
+  test("the schema is additive: an old database gains the nicknames table", async () => {
+    // Simulate a database created before the nickname table existed (v1):
+    // the full messages/message_reads schema, no nicknames — plus one row to
+    // prove existing data survives the additive upgrade untouched.
+    const { DatabaseSync } = await import("node:sqlite");
+    const raw = new DatabaseSync(":memory:");
+    raw.exec(`CREATE TABLE messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      from_session TEXT NOT NULL,
+      to_session TEXT NOT NULL,
+      text TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'sent',
+      no_reply INTEGER NOT NULL DEFAULT 0,
+      reply_to INTEGER,
+      created_at TEXT NOT NULL
+    )`);
+    raw.exec(`CREATE TABLE message_reads (
+      message_id INTEGER NOT NULL,
+      session_id TEXT NOT NULL,
+      read_at TEXT NOT NULL,
+      PRIMARY KEY (message_id, session_id)
+    )`);
+    raw.exec(
+      `INSERT INTO messages (from_session, to_session, text, created_at) VALUES ('A', 'B', 'legacy', '2026-01-01T00:00:00Z')`,
+    );
+    const oldDb: Db = {
+      prepare: (sql: string) => {
+        const st = raw.prepare(sql) as {
+          get(...params: unknown[]): unknown
+          all(...params: unknown[]): unknown[]
+          run(...params: unknown[]): { changes: number | bigint; lastInsertRowid: number | bigint }
+        };
+        return {
+          get: (...params: unknown[]) => st.get(...params),
+          all: (...params: unknown[]) => st.all(...params),
+          run: (...params: unknown[]) => {
+            const r = st.run(...params);
+            return { changes: Number(r.changes), lastInsertRowid: Number(r.lastInsertRowid) };
+          },
+        };
+      },
+    };
+    initSchema(oldDb);
+    const cols = oldDb.prepare("PRAGMA table_info(nicknames)").all() as Array<{ name?: string }>;
+    expect(cols.map((c) => c.name).sort()).toEqual(["name", "session_id", "updated_at"]);
+    const version = oldDb.prepare("PRAGMA user_version").get() as { user_version?: number };
+    expect(Number(version?.user_version ?? 0)).toBe(SCHEMA_VERSION);
+    const legacy = oldDb.prepare("SELECT text FROM messages WHERE id = 1").get() as { text?: string };
+    expect(legacy.text).toBe("legacy");
+    raw.close();
   });
 });

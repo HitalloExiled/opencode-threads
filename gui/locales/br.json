@@ -27,5 +27,14 @@
   "replyNotFound": "a mensagem original não está no histórico",
   "showMore": "ver mais",
   "showLess": "ver menos",
-  "time.now": "agora"
+  "time.now": "agora",
+  "rename.button": "Renomear",
+  "rename.title": "Renomear participante",
+  "rename.hint": "Deixe vazio para remover o nickname e voltar à identidade padrão.",
+  "rename.placeholder": "Novo nickname (máx. 32 caracteres)",
+  "rename.submit": "Salvar",
+  "rename.done": "Nickname salvo",
+  "rename.removed": "Nickname removido",
+  "rename.too_long": "Nickname muito longo (máx. 32 caracteres)",
+  "rename.failed": "Não foi possível salvar o nickname"
 }

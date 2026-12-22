@@ -83,7 +83,7 @@ interface ChatBodyDeps {
 
 function createChatBody(deps: ChatBodyDeps) {
   const { ctx, api, T } = deps;
-  const { Sessions, Store, I18n } = ctx.services;
+  const { Sessions, Store, I18n, Dialog, Toast } = ctx.services;
   const sig = ctx.CreateSignal();
 
   let messages: ThreadMessage[] = [];
@@ -178,6 +178,33 @@ function createChatBody(deps: ChatBodyDeps) {
   function selectGroup(key: string | null): void {
     selectedKey = key;
     sig.Fire();
+  }
+
+  /**
+   * Rename a participant: prompt for a creative nickname, then write it through
+   * the RPC. An empty answer removes the nickname (the identity falls back to
+   * `agent (model) - title`). The chat reloads so the new label shows up.
+   */
+  async function renameParticipant(p: GroupParticipant): Promise<void> {
+    const name = await Dialog.PromptAsync({
+      title: T("rename.title"),
+      body: T("rename.hint"),
+      placeholder: T("rename.placeholder"),
+      confirmLabel: T("rename.submit"),
+    });
+    if (name === null || name === undefined) return; // cancelled
+    const trimmed = name.trim();
+    try {
+      const result = await api.setNickname({ sessionId: p.id, name: trimmed });
+      if (!result.ok) {
+        Toast.Error(result.error === "too_long" ? T("rename.too_long") : T("rename.failed"));
+        return;
+      }
+      Toast.Success(result.nickname === null ? T("rename.removed") : T("rename.done"));
+      void load();
+    } catch (e) {
+      Toast.Error(T("rename.failed"), errMessage(e));
+    }
   }
 
   /** The splitPane reports the divider position: bucketed mid-drag, exact on release. */
@@ -405,21 +432,18 @@ function createChatBody(deps: ChatBodyDeps) {
   /** One direct message as a bubble. */
   function bubbleNode(view: View, msg: ThreadMessage, byId: Map<number, ThreadMessage>): UiNode {
     const fromColor = sessionColor(msg.fromSession);
-    const toColor = sessionColor(msg.toSession);
     const isExpanded = expanded.has(msg.id);
     const longText = msg.text.length > COLLAPSE_AT;
     const shownText = longText && !isExpanded ? msg.text.slice(0, COLLAPSE_AT) + "…" : msg.text;
 
     const children: (UiNode | null)[] = [];
 
-    // Header: sender → recipient (per-session colour dots), timestamp, read chip.
+    // Header: sender (colour dot + name), timestamp, read chip. The group header
+    // already lists both participants, so the per-message From → To is redundant.
     children.push(
       ui.row({ w: "full", gap: 6, align: "center" }, [
         ui.box({ w: 8, h: 8, radius: 4, fill: fromColor }),
         ui.text(msg.fromLabel, { size: 12, weight: "semibold", color: "text-strong" }),
-        ui.icon("arrow-right", { size: 12, color: "text-weaker" }),
-        ui.box({ w: 8, h: 8, radius: 4, fill: toColor }),
-        ui.text(msg.toLabel, { size: 12, weight: "medium", color: "text-base" }),
         ui.box({ grow: 1 }),
         ui.text(timeLabel(msg.createdAt), { size: 11, color: "text-weaker" }),
         ui.pill({ text: T(msg.read ? "chip.read" : "chip.unread"), tone: msg.read ? "success" : "warning" }),
@@ -495,15 +519,29 @@ function createChatBody(deps: ChatBodyDeps) {
     }
     const p1 = group.participants[0]!;
     const p2 = group.participants[1] ?? null;
+    // Per-participant rename affordance: a pencil that prompts for a creative
+    // nickname (the user can rename any session; agents rename themselves via
+    // threads.rename). Empty answer removes it.
+    const pencil = (p: GroupParticipant): UiNode =>
+      ui.iconButton({
+        key: `threads-rename-${p.id}`,
+        icon: "pencil-line",
+        label: T("rename.button"),
+        variant: "ghost-muted",
+        size: "small",
+        onPress: view.Handler(() => void renameParticipant(p)),
+      });
     headerChildren.push(
       ui.box({ w: 8, h: 8, radius: 4, fill: sessionColor(p1.id) }),
       ui.text(p1.label, { size: 12, weight: "semibold", color: "text-strong", truncate: true }),
+      pencil(p1),
       ui.icon("arrow-right", { size: 12, color: "text-weaker" }),
     );
     if (p2) {
       headerChildren.push(
         ui.box({ w: 8, h: 8, radius: 4, fill: sessionColor(p2.id) }),
         ui.text(p2.label, { size: 12, color: "text-base", truncate: true }),
+        pencil(p2),
       );
     }
     headerChildren.push(ui.box({ grow: 1 }));

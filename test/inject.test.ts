@@ -26,9 +26,9 @@ describe("threads system injection", () => {
     expect(compaction.system).toEqual(context.system);
   });
 
-  test("the block is static and tells the agent to reply naturally", () => {
+  test("the block is static and enforces question-and-answer discipline", () => {
     expect(THREADS_SYSTEM_NOTE).toContain("threads.inbox");
-    expect(THREADS_SYSTEM_NOTE).toContain("natural conversational tone");
-    expect(THREADS_SYSTEM_NOTE).toContain("never auto-send");
+    expect(THREADS_SYSTEM_NOTE).toContain("question and answer");
+    expect(THREADS_SYSTEM_NOTE).toContain("No question means no reply");
   });
 });

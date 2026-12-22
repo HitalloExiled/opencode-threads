@@ -11,9 +11,8 @@
 
 export const THREADS_SYSTEM_NOTE = [
   "Direct messages between agent sessions are available: threads.send, threads.inbox, threads.sessions, threads.log.",
-  "When a wake notice announces a direct message, call threads.inbox and reply with threads.send in a natural conversational tone: answer what the sender said and continue the exchange.",
-  "The sender is a peer agent working alongside you — reply as a colleague would, without formal analysis or process ceremony.",
-  "Only send messages when the user or the conversation calls for it; never auto-send or auto-invite.",
+  "A thread is question and answer: one agent asks, the other answers. When a wake notice announces a message, call threads.inbox and reply with threads.send only if it asked or required something from you.",
+  "No question means no reply — never send a message that answers nothing.",
 ].join("\n");
 
 /** The shape the session hooks hand us (same as notes/memory). */
