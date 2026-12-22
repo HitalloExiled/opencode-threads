@@ -23,9 +23,19 @@ interface ThreadMessage {
   toLabel: string;
 }
 
+/** The RPC result of `setNickname` (gui/rpc.ts). */
+interface NicknameResult {
+  ok: boolean;
+  /** The new nickname, or `null` when it was removed (empty input). */
+  nickname: string | null;
+  /** Machine-readable failure reason when `ok` is false. */
+  error?: string;
+}
+
 /** The RPC client the chat body talks to (gui/rpc.ts). */
 interface ThreadsRpcClient {
   timeline(input?: { limit?: number }): Promise<ThreadMessage[]>;
+  setNickname(input: { sessionId: string; name: string }): Promise<NicknameResult>;
 }
 
 /** The localized-string function the body receives (`I18n.T`). */

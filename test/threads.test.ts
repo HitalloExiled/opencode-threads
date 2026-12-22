@@ -19,7 +19,7 @@ import { rmSync } from "node:fs";
 const dbPath = join(tmpdir(), `threads-tool-${randomUUID()}.db`);
 process.env.THREADS_DB = dbPath;
 
-import { inboxTool, logTool, sendTool, sessionsTool } from "../threads";
+import { inboxTool, logTool, renameTool, sendTool, sessionsTool } from "../threads";
 import { onThreadChange } from "../src/events";
 import { requireStore, type Db } from "../src/store";
 
@@ -34,6 +34,7 @@ beforeEach(() => {
   // leak between tests. (AUTOINCREMENT ids keep growing; that is fine.)
   db.prepare("DELETE FROM messages").run();
   db.prepare("DELETE FROM message_reads").run();
+  db.prepare("DELETE FROM nicknames").run();
 });
 
 afterAll(() => {
@@ -289,5 +290,67 @@ describe("threads.log", () => {
     const res = await logTool(ctx).execute({}, toolCtx("A"));
     expect(res.metadata?.count).toBe(0);
     expect(res.content).toBe("No messages yet.");
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* rename (nickname — self-only)                                       */
+/* ------------------------------------------------------------------ */
+
+describe("threads.rename", () => {
+  test("names the calling session and persists the nickname", async () => {
+    const { ctx } = makeCtx({ sessions: [{ id: "A", title: "Alpha" }] });
+    const res = await renameTool(ctx).execute({ name: "Falcão Veloz" }, toolCtx("A"));
+    expect(rejected(res)).toBe(false);
+    expect(res.metadata?.nickname).toBe("Falcão Veloz");
+    expect(res.content).toContain("Falcão Veloz");
+    const row = db.prepare("SELECT name FROM nicknames WHERE session_id = ?").get("A") as {
+      name: string;
+    };
+    expect(row.name).toBe("Falcão Veloz");
+  });
+
+  test("trims the name and replaces the previous one", async () => {
+    const { ctx } = makeCtx({ sessions: [{ id: "A" }] });
+    await renameTool(ctx).execute({ name: "  first  " }, toolCtx("A"));
+    const res = await renameTool(ctx).execute({ name: "second" }, toolCtx("A"));
+    expect(rejected(res)).toBe(false);
+    const row = db.prepare("SELECT name FROM nicknames WHERE session_id = ?").get("A") as {
+      name: string;
+    };
+    expect(row.name).toBe("second");
+  });
+
+  test("rejects an empty name (the tool cannot remove — that is the GUI's job)", async () => {
+    const { ctx } = makeCtx({ sessions: [{ id: "A" }] });
+    const res = await renameTool(ctx).execute({ name: "   " }, toolCtx("A"));
+    expect(rejected(res)).toBe(true);
+    expect(res.content).toContain("empty");
+  });
+
+  test("rejects a name over the cap", async () => {
+    const { ctx } = makeCtx({ sessions: [{ id: "A" }] });
+    const res = await renameTool(ctx).execute({ name: "x".repeat(33) }, toolCtx("A"));
+    expect(rejected(res)).toBe(true);
+    expect(res.content).toContain("too long");
+  });
+
+  test("the nickname overrides the sender label in the wake notice", async () => {
+    const { ctx, wakes } = makeCtx({
+      sessions: [{ id: "A", title: "Alpha" }, { id: "B", title: "Beta" }],
+    });
+    await renameTool(ctx).execute({ name: "Falcão" }, toolCtx("A"));
+    await sendTool(ctx).execute({ to: "B", text: "oi" }, toolCtx("A"));
+    expect(wakes).toHaveLength(1);
+    expect(wakes[0]!.text).toContain("Falcão");
+  });
+
+  test("threads.sessions tags the nickname after the id", async () => {
+    const { ctx } = makeCtx({
+      sessions: [{ id: "A", title: "Alpha" }, { id: "B", title: "Beta" }],
+    });
+    await renameTool(ctx).execute({ name: "Falcão" }, toolCtx("A"));
+    const res = await sessionsTool(ctx).execute({}, toolCtx("A"));
+    expect(res.content).toContain("- A · Falcão");
   });
 });

@@ -22,6 +22,7 @@ import {
   THREADS_NAMESPACE,
   inboxTool,
   logTool,
+  renameTool,
   sendTool,
   sessionsTool,
 } from "./threads.js";
@@ -39,6 +40,7 @@ export async function registerTools(ctx: Ctx) {
     editor.add({ ...sessionsTool(ctx), options: { namespace: "threads" } });
     editor.add({ ...inboxTool(ctx), options: { namespace: "threads" } });
     editor.add({ ...logTool(ctx), options: { namespace: "threads" } });
+    editor.add({ ...renameTool(ctx), options: { namespace: "threads" } });
   });
 }
 

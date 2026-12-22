@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { inboxTool, logTool, sendTool, sessionsTool, THREADS_NAMESPACE } from "../threads";
+import { inboxTool, logTool, renameTool, sendTool, sessionsTool, THREADS_NAMESPACE } from "../threads";
 
 const BUDGET = 110;
 const MAX_PARAM_WORDS = 6;
@@ -22,7 +22,7 @@ interface ToolLike {
 // The factories only close over `ctx` inside `execute`; construction does not
 // touch it, so a throwaway context is enough to read the metadata.
 const ctx = {} as never;
-const tools = [sendTool(ctx), sessionsTool(ctx), inboxTool(ctx), logTool(ctx)] as unknown as ToolLike[];
+const tools = [sendTool(ctx), sessionsTool(ctx), inboxTool(ctx), logTool(ctx), renameTool(ctx)] as unknown as ToolLike[];
 
 describe("catalog descriptions", () => {
   test("every tool and the namespace fit the budget", () => {

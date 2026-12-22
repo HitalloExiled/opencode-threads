@@ -23,11 +23,15 @@ const EN: Record<string, string> = {
   "error.empty_text": "Message text is empty.",
   "error.text_too_long": "Message is too long (max {0} characters).",
   "error.reply_not_found": "The message '{0}' you are replying to was not found.",
+  "error.empty_nickname": "Nickname is empty.",
+  "error.nickname_too_long": "Nickname is too long (max {0} characters).",
   "error.store": "Could not access the threads database: {0}",
 
   // Tool success / results.
   "send.sent":
     "Message sent to {0} (id {1}). The recipient was woken and will pull it with threads.inbox.",
+  "rename.done":
+    "This session is now nicknamed '{0}'. The nickname replaces the default identity in threads.",
   "sessions.header": "Sessions:",
   "sessions.none": "No sessions found.",
   "sessions.current": "(current)",
@@ -54,10 +58,14 @@ const PT: Record<string, string> = {
   "error.empty_text": "O texto da mensagem está vazio.",
   "error.text_too_long": "A mensagem é muito longa (máximo {0} caracteres).",
   "error.reply_not_found": "A mensagem '{0}' que você está respondendo não foi encontrada.",
+  "error.empty_nickname": "O nickname está vazio.",
+  "error.nickname_too_long": "O nickname é muito longo (máximo {0} caracteres).",
   "error.store": "Não foi possível acessar o banco de threads: {0}",
 
   "send.sent":
     "Mensagem enviada para {0} (id {1}). O destinatário foi despertado e vai puxá-la com threads.inbox.",
+  "rename.done":
+    "Esta sessão agora se chama '{0}'. O nickname substitui a identidade padrão no threads.",
   "sessions.header": "Sessões:",
   "sessions.none": "Nenhuma sessão encontrada.",
   "sessions.current": "(atual)",

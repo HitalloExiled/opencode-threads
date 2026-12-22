@@ -16,7 +16,16 @@ import type { RpcHandlers } from "@opencode/plugin/promise/rpc";
 import { Rpc } from "@opencode/schema/rpc";
 import { Schema } from "effect";
 import { identityLabel, modelLabel, type SessionIdentity } from "./identity.js";
-import { requireStore, timeline as timelineRows, type TimelineRow } from "./store.js";
+import {
+  deleteNickname,
+  MAX_NICKNAME_LENGTH,
+  nicknameMap,
+  requireStore,
+  setNickname,
+  timeline as timelineRows,
+  type TimelineRow,
+} from "./store.js";
+import { emitThreadChange } from "./events.js";
 
 type Ctx = Plugin.Context;
 
@@ -59,6 +68,20 @@ export const ThreadsRpc = Rpc.define({
       input: Schema.toStandardSchemaV1(Schema.Struct({ limit: optNum })),
       output: Schema.toStandardSchemaV1(Schema.Array(threadMessageSchema)),
     },
+    // The GUI's rename affordance: an empty name removes the nickname (the
+    // identity falls back to `agent (model) - title`).
+    setNickname: {
+      input: Schema.toStandardSchemaV1(
+        Schema.Struct({ sessionId: Schema.String, name: Schema.String }),
+      ),
+      output: Schema.toStandardSchemaV1(
+        Schema.Struct({
+          ok: Schema.Boolean,
+          nickname: Schema.NullOr(Schema.String),
+          error: Schema.optional(Schema.String),
+        }),
+      ),
+    },
   },
   events: {
     changed: { schema: Schema.toStandardSchemaV1(threadChangeSchema) },
@@ -97,6 +120,13 @@ async function sessionLabels(ctx: Ctx): Promise<Map<string, string>> {
   } catch {
     // Labels unavailable: the handler falls back to session ids.
   }
+  try {
+    // Nicknames override the default identity wherever they exist.
+    const store = await requireStore();
+    for (const [id, nickname] of nicknameMap(store.db)) map.set(id, nickname);
+  } catch {
+    // Nicknames unavailable: labels stay the default identity.
+  }
   return map;
 }
 
@@ -119,6 +149,25 @@ export function createRpcHandlers(ctx: Ctx): RpcHandlers<typeof ThreadsRpc> {
         fromLabel: labels.get(row.from_session) ?? row.from_session,
         toLabel: labels.get(row.to_session) ?? row.to_session,
       }));
+    },
+    setNickname: async (input) => {
+      const store = await requireStore();
+      const sessionId = String(input.sessionId ?? "").trim();
+      if (!sessionId) return { ok: false, nickname: null, error: "no_session" };
+      const name = String(input.name ?? "").trim();
+      if (!name) {
+        // Empty name: remove the nickname; the identity falls back to default.
+        deleteNickname(store.db, sessionId);
+        emitThreadChange({});
+        return { ok: true, nickname: null };
+      }
+      if (name.length > MAX_NICKNAME_LENGTH) {
+        return { ok: false, nickname: null, error: "too_long" };
+      }
+      setNickname(store.db, sessionId, name);
+      // Other windows learn about the change through the `changed` event.
+      emitThreadChange({});
+      return { ok: true, nickname: name };
     },
   };
 }

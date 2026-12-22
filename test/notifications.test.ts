@@ -45,6 +45,19 @@ describe("tn", () => {
     );
   });
 
+  test("renders the nickname messages in both locales", () => {
+    expect(tn("en-us", "rename.done", "Falcon")).toBe(
+      "This session is now nicknamed 'Falcon'. The nickname replaces the default identity in threads.",
+    );
+    expect(tn("pt-br", "rename.done", "Falcão")).toBe(
+      "Esta sessão agora se chama 'Falcão'. O nickname substitui a identidade padrão no threads.",
+    );
+    expect(tn("en-us", "error.nickname_too_long", 32)).toBe(
+      "Nickname is too long (max 32 characters).",
+    );
+    expect(tn("pt-br", "error.empty_nickname")).toBe("O nickname está vazio.");
+  });
+
   test("unknown key falls through to the key itself", () => {
     expect(tn("en-us", "does.not.exist")).toBe("does.not.exist");
     expect(tn("pt-br", "does.not.exist")).toBe("does.not.exist");
@@ -62,8 +75,11 @@ describe("tn", () => {
       "error.empty_text",
       "error.text_too_long",
       "error.reply_not_found",
+      "error.empty_nickname",
+      "error.nickname_too_long",
       "error.store",
       "send.sent",
+      "rename.done",
       "sessions.header",
       "sessions.none",
       "sessions.current",

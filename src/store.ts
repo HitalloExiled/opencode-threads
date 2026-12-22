@@ -125,9 +125,16 @@ const BASE_SCHEMA = [
     read_at TEXT NOT NULL,
     PRIMARY KEY (message_id, session_id)
   )`,
+  // Creative nicknames (s11): one per session, tied to the session id; the
+  // identity label falls back to `agent (model) - title` when absent.
+  `CREATE TABLE IF NOT EXISTS nicknames (
+    session_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
 ]
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 function apply(db: Db, statements: readonly string[]): void {
   for (const sql of statements) db.prepare(sql).run()
@@ -246,6 +253,8 @@ export const RATE_LIMIT = 30
 export const RATE_WINDOW_MS = 60_000
 /** Hard cap on a single message body. */
 export const MAX_TEXT_LENGTH = 4000
+/** Hard cap on a nickname (creative identity, one per session). */
+export const MAX_NICKNAME_LENGTH = 32
 
 export type StoreError = "rate_limited" | "empty_text" | "text_too_long"
 
@@ -411,4 +420,32 @@ export function timeline(db: Db, opts: { limit?: number } = {}): TimelineRow[] {
   return rows
     .map((row) => ({ ...toMessageRow(row), read: row.read === 1 || row.read === true }))
     .reverse()
+}
+
+/* ------------------------------------------------------------------ */
+/* Nicknames (creative identity, one per session)                      */
+/* ------------------------------------------------------------------ */
+
+/** Sets (or replaces) the nickname of `sessionID`. */
+export function setNickname(db: Db, sessionID: string, name: string): void {
+  db
+    .prepare(
+      `INSERT OR REPLACE INTO nicknames (session_id, name, updated_at) VALUES (?, ?, ?)`
+    )
+    .run(sessionID, name, nowTimestamp())
+}
+
+/** Removes the nickname of `sessionID` (idempotent); the identity falls back. */
+export function deleteNickname(db: Db, sessionID: string): void {
+  db.prepare("DELETE FROM nicknames WHERE session_id = ?").run(sessionID)
+}
+
+/** Every session id → nickname (empty when none is set). */
+export function nicknameMap(db: Db): Map<string, string> {
+  const rows = db.prepare("SELECT session_id, name FROM nicknames").all() as Array<
+    Record<string, unknown>
+  >
+  const map = new Map<string, string>()
+  for (const row of rows) map.set(String(row.session_id), String(row.name))
+  return map
 }

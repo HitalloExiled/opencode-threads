@@ -27,5 +27,14 @@
   "replyNotFound": "the original message is not in the history",
   "showMore": "show more",
   "showLess": "show less",
-  "time.now": "now"
+  "time.now": "now",
+  "rename.button": "Rename",
+  "rename.title": "Rename participant",
+  "rename.hint": "Leave empty to remove the nickname and return to the default identity.",
+  "rename.placeholder": "New nickname (max 32 characters)",
+  "rename.submit": "Save",
+  "rename.done": "Nickname saved",
+  "rename.removed": "Nickname removed",
+  "rename.too_long": "Nickname too long (max 32 characters)",
+  "rename.failed": "Could not save the nickname"
 }
