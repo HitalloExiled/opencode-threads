@@ -432,21 +432,18 @@ function createChatBody(deps: ChatBodyDeps) {
   /** One direct message as a bubble. */
   function bubbleNode(view: View, msg: ThreadMessage, byId: Map<number, ThreadMessage>): UiNode {
     const fromColor = sessionColor(msg.fromSession);
-    const toColor = sessionColor(msg.toSession);
     const isExpanded = expanded.has(msg.id);
     const longText = msg.text.length > COLLAPSE_AT;
     const shownText = longText && !isExpanded ? msg.text.slice(0, COLLAPSE_AT) + "…" : msg.text;
 
     const children: (UiNode | null)[] = [];
 
-    // Header: sender → recipient (per-session colour dots), timestamp, read chip.
+    // Header: sender (colour dot + name), timestamp, read chip. The group header
+    // already lists both participants, so the per-message From → To is redundant.
     children.push(
       ui.row({ w: "full", gap: 6, align: "center" }, [
         ui.box({ w: 8, h: 8, radius: 4, fill: fromColor }),
         ui.text(msg.fromLabel, { size: 12, weight: "semibold", color: "text-strong" }),
-        ui.icon("arrow-right", { size: 12, color: "text-weaker" }),
-        ui.box({ w: 8, h: 8, radius: 4, fill: toColor }),
-        ui.text(msg.toLabel, { size: 12, weight: "medium", color: "text-base" }),
         ui.box({ grow: 1 }),
         ui.text(timeLabel(msg.createdAt), { size: 11, color: "text-weaker" }),
         ui.pill({ text: T(msg.read ? "chip.read" : "chip.unread"), tone: msg.read ? "success" : "warning" }),
