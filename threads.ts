@@ -254,13 +254,24 @@ export function sessionsTool(ctx: Ctx) {
 /* inbox                                                                */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Sender segment for rendered lines: the human label, with the session id in
+ * parentheses when it differs, so the agent can reply with threads.send without
+ * a separate threads.sessions lookup. When the label already is the id (no
+ * title/agent), the id is shown once.
+ */
+function withSenderId(label: (id: string) => string, id: string): string {
+  const name = label(id);
+  return name === id ? name : `${name} (${id})`;
+}
+
 /** Render one message as a readable block (header line + body). */
 function renderMessage(loc: NotificationLocale, m: MessageRow, label: (id: string) => string): string {
   const tags: string[] = [];
   if (m.reply_to != null) tags.push(tn(loc, "msg.replyTo", m.reply_to));
   if (m.no_reply) tags.push(tn(loc, "msg.noReply"));
   const tagLine = tags.length > 0 ? ` ${tags.join(" ")}` : "";
-  return `#${m.id} · ${label(m.from_session)}${tagLine}\n${m.text}`;
+  return `#${m.id} · ${withSenderId(label, m.from_session)}${tagLine}\n${m.text}`;
 }
 
 const inboxInput = z.object({});
@@ -339,7 +350,7 @@ export function logTool(ctx: Ctx) {
           if (m.reply_to != null) tags.push(tn(loc, "msg.replyTo", m.reply_to));
           if (m.no_reply) tags.push(tn(loc, "msg.noReply"));
           const tagLine = tags.length > 0 ? ` ${tags.join(" ")}` : "";
-          return `#${m.id} · ${label(m.from_session)} → ${label(m.to_session)}${tagLine} · ${m.created_at}\n${m.text}`;
+          return `#${m.id} · ${withSenderId(label, m.from_session)} → ${label(m.to_session)}${tagLine} · ${m.created_at}\n${m.text}`;
         });
         return {
           content: [tn(loc, "log.header", limit), ...lines].join("\n"),
