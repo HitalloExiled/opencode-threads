@@ -1,5 +1,5 @@
 /**
- * Store tests — the threadless data layer (src/store.ts).
+ * Store tests — the threadless data layer (src/server/store.ts).
  *
  * Runs against in-memory `node:sqlite` databases (same backend as production)
  * via `openStoreAt(":memory:")`, so the schema and migrations are exercised
@@ -28,7 +28,7 @@ import {
   SCHEMA_VERSION,
   type Db,
   type Store,
-} from "../src/store";
+} from "../src/server/store";
 
 let store: Store;
 let db: Db;

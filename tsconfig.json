@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["index.ts", "threads.ts", "src/**/*.ts"]
+  "include": ["index.ts", "threads.ts", "src/server/**/*.ts"]
 }

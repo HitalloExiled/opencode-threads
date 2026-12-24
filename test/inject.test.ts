@@ -1,5 +1,5 @@
 /**
- * Contract tests for the static system injection (src/inject.ts).
+ * Contract tests for the static system injection (src/server/inject.ts).
  *
  * The compaction request is built with the SAME system as the agent loop, so
  * both hooks must push byte-identical parts — any divergence shifts the head
@@ -8,7 +8,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { onCompaction, onContext, THREADS_SYSTEM_NOTE, type InjectEvent } from "../src/inject";
+import { onCompaction, onContext, THREADS_SYSTEM_NOTE, type InjectEvent } from "../src/server/inject";
 
 describe("threads system injection", () => {
   test("context appends the threads guidance block", () => {

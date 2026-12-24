@@ -7,7 +7,7 @@
  * names are threads_send, threads_sessions, ... (`options.namespace` prefixes
  * them).
  *
- * The tools talk to `threads.db` directly through `./src/store.ts` (the same
+ * The tools talk to `threads.db` directly through `./src/server/store.ts` (the same
  * data layer as the GUI). Phase 1 is threadless: point-to-point messages, no
  * threads, no topics, no groups. `replyTo` is a pure citation.
  *
@@ -32,10 +32,10 @@ import {
   setNickname,
   type MessageRow,
   type StoreError,
-} from "./src/store.js";
-import { emitThreadChange } from "./src/events.js";
-import { identityLabel, modelLabel, type SessionIdentity } from "./src/identity.js";
-import { notificationLocale, tn, type NotificationLocale } from "./src/notifications.js";
+} from "./src/server/store.js";
+import { emitThreadChange } from "./src/server/events.js";
+import { identityLabel, modelLabel, type SessionIdentity } from "./src/server/identity.js";
+import { notificationLocale, tn, type NotificationLocale } from "./src/server/notifications.js";
 
 type ToolResult = { content: string; metadata?: Record<string, unknown> };
 type Ctx = Plugin.Context;

@@ -5,15 +5,12 @@
  * as the memory/plans panels. The RPC envelope is `{ input }` -> `{ output }`;
  * RpcAsync may or may not unwrap `output`, so we unwrap defensively (no threads
  * output has an `output` key of its own).
+ *
+ * ESM source bundled by esbuild into gui/dist/init.js; the Psychoscript VM loads
+ * only that bundle, so plain ESM exports are fine (no `export =`, no IIFE).
  */
 
-// The desktop GUI loader parses these .ts sources with an erasable-syntax-only
-// transpiler and rejects `export =` (it accepts `export default` /
-// `module.exports =`). The IIFE keeps every top-level name file-local, so tsc
-// (CommonJS, no module syntax -> scripts) sees no cross-file collisions and the
-// emitted CommonJS keeps the `module.exports` shape the host expects.
-(function () {
-const RPC_ID = "opencode.threads";
+export const RPC_ID = "opencode.threads";
 
 /**
  * Build the threads RPC client for the chat.
@@ -21,7 +18,7 @@ const RPC_ID = "opencode.threads";
  * @param getServer the bound server key (or null to use the window's active server)
  * @param getDirectory the request-location scope (the routed session's directory)
  */
-function createRpc(
+export function createRpc(
   Server: ServerService,
   getServer: () => string | null,
   getDirectory: () => string | null,
@@ -54,13 +51,10 @@ function createRpc(
 }
 
 /** Human-readable message for a caught RPC error. */
-function rpcErrorMessage(e: unknown): string {
+export function rpcErrorMessage(e: unknown): string {
   if (e && typeof e === "object") {
     const message = (e as { message?: unknown }).message;
     if (typeof message === "string" && message.length > 0) return message;
   }
   return String(e);
 }
-
-module.exports = { createRpc, rpcErrorMessage, RPC_ID };
-})();

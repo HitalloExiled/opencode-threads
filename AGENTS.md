@@ -12,8 +12,8 @@ communication between agent sessions:
   (`threads.send`, `threads.sessions`, `threads.inbox`, `threads.log`).
   Defined in `threads.ts`, registered in `index.ts`.
 - **GUI** — a Psychoscript window half (`./gui-experimental`): a global chat
-  over the same SQLite `threads.db`. Entry `gui/dist/init.js`, built from
-  `gui/*.ts` by `tsc` (CommonJS).
+  over the same SQLite `threads.db`. Entry `gui/dist/init.js`, a single CJS
+  bundle built from `src/gui/*.ts` by **esbuild** — the only GUI compiler.
 - **RPC** — `opencode.threads` (`ctx.rpc.register`): the GUI's data layer over
   the server's store.
 
@@ -29,24 +29,43 @@ Everything reads/writes a single SQLite DB **directly** via `node:sqlite`
 ```
 index.ts                 Plugin.define id "threads": registers tools, RPC, hooks
 threads.ts               tool definitions (send/sessions/inbox/log)
-src/store.ts             SHARED data layer: node:sqlite, schema, migrations, SQL.
-                         Used by the tools and by the server RPC.
-src/notifications.ts     PT-BR / EN-US notices and errors (server i18n)
-src/rpc.ts               server RPC handlers (opencode.threads)
-gui/init.ts              ./gui-experimental entry → defineWindow (built to gui/dist/init.js)
-gui/rpc.ts               Server.RpcAsync client (rpcId opencode.threads)
-gui/body.ts              the chat UI (bubbles, list, citations)
-gui/locales/br.json      PT-BR copy
-gui/locales/en.json      EN-US copy (fallback)
-gui/plugin.toml          Psychoscript manifest (contract 1.21, entry gui/dist/init.js)
+
+src/server/              server code — consumed by Bun as TypeScript (no build)
+  store.ts               SHARED data layer: node:sqlite, schema, migrations, SQL
+  rpc.ts                 server RPC handlers (opencode.threads)
+  events.ts              wake / synthetic-message events
+  inject.ts              STATIC system-note injection (context + compaction)
+  notifications.ts       PT-BR / EN-US notices and errors (server i18n)
+  identity.ts            session identity / label helpers
+
+src/gui/                 GUI TypeScript SOURCES — esbuild compiles; the loader
+                         never sees these (outside the psychoscript folder)
+  init.ts                ./gui-experimental entry → defineWindow (ESM + module.exports)
+  body.ts                the chat UI (group list, bubbles, multiselect filters)
+  rpc.ts                 Server.RpcAsync client (rpcId opencode.threads)
+  groups.ts              pure conversation grouping + filtering (no host deps)
+  types.d.ts             ambient contract declarations
+  tsconfig.json          typecheck:gui config (module Preserve + Bundler)
+  package.json           { "type": "commonjs" } — makes esbuild classify the GUI
+                         sources as CJS so `module.exports` is the real global
+
+gui/                     Psychoscript folder — the loader sees ONLY this
+  plugin.toml            manifest (contract 1.21, entry dist/init.js)
+  dist/init.js           BUILT CJS bundle (gitignored) — the only JS the loader loads
+  locales/br.json        PT-BR copy
+  locales/en.json        EN-US copy (fallback)
+  icons/threads.svg      plugin-owned sidebar/chat icon
+
 test/                    bun tests
-gui/dist/                BUILT GUI artifact (gitignored) — what the service loads
 ```
+
+`src/server/rpc.ts` (server handlers) and `src/gui/rpc.ts` (GUI client) coexist —
+different paths, different halves.
 
 ## Hard rules (do not violate)
 
 - **UI copy is PT-BR; code is English.** Localized strings go through `I18n.T`
-  in the GUI (`gui/locales/*.json`) and through `src/notifications.ts` on the
+  in the GUI (`gui/locales/*.json`) and through `src/server/notifications.ts` on the
   server. Never hardcode a displayed string in a single language.
 - **Every message the plugin displays — UI copy, toasts, synthetic/session
   messages — must exist in PT-BR and EN-US, with EN-US as the fallback.**
@@ -59,7 +78,7 @@ gui/dist/                BUILT GUI artifact (gitignored) — what the service lo
   additive migration only.
 - **Prefix-cache safe.** Nothing dynamic goes into `system`: the wake notice
   lives in the history (synthetic) and the agent pulls by tool. The only
-  injection is the STATIC guidance block (`src/inject.ts`,
+  injection is the STATIC guidance block (`src/server/inject.ts`,
   `THREADS_SYSTEM_NOTE`), pushed byte-identical in `context` AND `compaction`
   (the compaction request shares the agent-loop system; divergence re-prefills
   the whole conversation). `test/inject.test.ts` enforces the contract.
@@ -76,16 +95,23 @@ gui/dist/                BUILT GUI artifact (gitignored) — what the service lo
 
 ## GUI contract (Psychoscript)
 
-The window half is CommonJS (`require`/`module.exports`), typed by the ambient
-declarations in `@opencode/plugin/gui-experimental/opencode.d.ts` (`require`,
-`module`, `exports`, and the contract types as globals). Pattern (see
-`gui/init.ts` and the notes/memory plugins):
+The GUI sources are **ESM** (`src/gui/*.ts`) with typed named imports, bundled by
+esbuild into the single CJS `gui/dist/init.js` the Psychoscript VM loads. The entry
+keeps the contract shape — it ends with `module.exports = defineWindow(...)`: the
+host reads `module.exports` directly (`verify_module_half` reads
+`module.exports.__half`, with no `.default` unwrap — an `export default` entry
+breaks the load). Host modules are named imports (external in the bundle → bare
+`require`, no interop wrapper). The shared GUI kit is consumed idiomatically
+through a typed named import (no hand-written `require` + cast). Pattern (see
+`src/gui/init.ts`):
 
 ```ts
-const plugin = require("@opencode/plugin");
-const ui = require("@opencode/ui");
-module.exports = plugin.defineWindow((ctx) => {
-  const { Sessions, Server, Servers, Store, Dialog, Layout, I18n } = ctx.services;
+import { defineWindow } from "@opencode/plugin";
+import { icon, row, text } from "@opencode/ui";
+import { createMultiSelect, type MultiSelectItem } from "opencode-shared/gui-psychoscript";
+
+module.exports = defineWindow((ctx) => {
+  const { Sessions, Server, Servers, Dialog, I18n } = ctx.services;
   // ctx.AddCommand / AddPanel / AddDialog / AddPopover / AddSlot
   // I18n.T(key, args) · Server.RpcAsync(rpcId, method, input, options)
   // Sessions.Routed() · Sessions.RoutedChanged.Connect · Server.Connected.Connect
@@ -95,9 +121,18 @@ module.exports = plugin.defineWindow((ctx) => {
 });
 ```
 
-The sidebar entry lands via `ctx.AddSlot` — which of `sidebar.header` /
-`sidebar.section` / `sidebar.footer` renders below **Automation** is mapped
-empirically on the desktop (probe + screenshot), not documented in the contract.
+`src/gui/package.json` (`{ "type": "commonjs" }`) makes esbuild classify the GUI
+sources as CJS so `module.exports` is the real global — without it, the plugin
+root's `type: module` makes esbuild warn `commonjs-variable-in-esm` on the entry.
+The ambient contract types come from
+`@opencode/plugin/gui-experimental/opencode.d.ts` (wired by `src/gui/tsconfig.json`,
+which also maps `opencode-shared/gui-psychoscript` into `node_modules`).
+
+The sidebar entry lands via `ctx.AddSlot`. threads uses `sidebar.header` (the top
+strip of the sidebar, above the built-in items) — validated on the desktop; it is
+visible only when the sidebar is open. (`sidebar.header` / `sidebar.section` /
+`sidebar.footer` placement is mapped empirically on the desktop, not documented in
+the contract.)
 
 ## Build
 
@@ -108,30 +143,34 @@ npm install --legacy-peer-deps   # once
 bun run gui:build                # esbuild bundle → gui/dist/init.js (single CJS file)
 ```
 
-`gui:build` bundles with esbuild (`--format=cjs`, `@opencode/plugin` and
-`@opencode/ui` external): the desktop GUI VM resolves only host modules and
-relative paths, so `opencode-shared/gui-psychoscript` must be inlined at build
-time, never `require`d at runtime. Because the package is `type: module`,
-`gui/package.json` and `gui/dist/package.json` (written by the build) declare
-`type: commonjs` so esbuild treats the sources and the outfile as CJS. After
-any `npm install` in this directory, re-link `opencode-shared` to the working
-tree (`ln -s ../../../shared node_modules/opencode-shared`): the install
-replaces the symlink with a git tarball that lacks local changes.
+`gui:build` runs `rm -rf gui/dist && esbuild src/gui/init.ts --bundle --platform=node
+--format=cjs --target=es2022 --outfile=gui/dist/init.js --external:@opencode/plugin
+--external:@opencode/ui --log-level=warning`. The desktop GUI VM resolves only host
+modules and relative paths, so `opencode-shared/gui-psychoscript` must be **inlined**
+at build time (it is not external), never `require`d at runtime. esbuild is the only
+GUI compiler — there is no `tsc` emit. Neither `gui/package.json` nor
+`gui/dist/package.json` exists or is needed: the CJS bundle with `module.exports`
+loads in the psychoscript VM without them (validated on the desktop). After any
+`npm install` in this directory, re-link `opencode-shared` to the working tree
+(`ln -s ../../../shared node_modules/opencode-shared`): the install replaces the
+symlink with a git tarball that lacks local changes.
 
 There is no separate "server" build — the tools (`index.ts`/`threads.ts`/
-`src/store.ts`) are consumed as TypeScript directly by the Bun runtime.
+`src/server/*.ts`) are consumed as TypeScript directly by the Bun runtime.
 
 ## Typecheck
 
 Two independent typechecks, both clean before committing:
 
 ```bash
-bun run typecheck      # tsc --noEmit → index.ts + threads.ts + src/**
-bun run typecheck:gui  # tsc -p gui/tsconfig.json --noEmit → gui/**
+bun run typecheck      # tsc --noEmit → index.ts + threads.ts + src/server/**
+bun run typecheck:gui  # tsc -p src/gui/tsconfig.json --noEmit → src/gui/**
 ```
 
-From the parent `opencode-tools/`, `bun run typecheck` typechecks
-`plugins/**/*.ts` (the `.ts` files only).
+The plugin tsconfig `include`s only `src/server/**` — the server typecheck must not
+pull the GUI sources, which need the contract ambient declarations. From the parent
+`opencode-tools/`, `bun run typecheck` typechecks `plugins/**/*.ts` (the root
+tsconfig excludes `plugins/*/src/gui/**`).
 
 ## Tests
 
@@ -142,22 +181,25 @@ bun test plugins/threads/test
 ```
 
 Uses `bun test` (Bun's built-in runner). Keep new logic in pure, testable
-functions; the store and tools are the test targets.
+functions; the store and tools are the test targets. `test/groups.test.ts` reaches
+the GUI grouping module through `require("../src/gui/groups")` so the server-side
+typecheck (which lacks the contract ambient types) never pulls the GUI sources.
 
 ## Hot reload (the dev loop)
 
-The running OpenCode service watches this plugin. Rebuilding triggers a reload
-automatically:
+The running OpenCode service watches this plugin. The GUI sources live in `src/gui/`,
+OUTSIDE the psychoscript folder (`gui/`), so editing them does NOT trigger a reload —
+only the rebuilt bundle (`gui/dist/init.js`) does. The loop:
 
 ```
-edit gui/*.ts  →  bun run typecheck:gui  →  bun run gui:build  →  service reloads
+edit src/gui/*.ts  →  bun run typecheck:gui  →  bun run gui:build  →  service reloads the bundle
 ```
 
 Confirm in `~/.local/share/opencode/log/opencode.log`:
 - `"loading plugin" ... plugins/threads` = reloaded OK.
 - Any `level=ERROR`/`WARN` after the rebuild = something broke — read it.
 
-The server half (`index.ts`/`src/**`) needs a service restart to pick up changes.
+The server half (`index.ts`/`src/server/**`) needs a service restart to pick up changes.
 
 ## Git workflow (two-part)
 
@@ -185,7 +227,7 @@ real one.
 
 ## Quick checklist for a change
 
-1. Edit the code (keep UI strings in `gui/locales/*.json` / `src/notifications.ts`).
+1. Edit the code (keep UI strings in `gui/locales/*.json` / `src/server/notifications.ts`).
 2. `bun run typecheck` (server) and `bun run typecheck:gui` (GUI) — both clean.
 3. `bun run gui:build` if you touched the GUI.
 4. Confirm a clean reload in the opencode log.

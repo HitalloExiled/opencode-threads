@@ -1,9 +1,9 @@
 /**
  * Threads GUI shared types — ambient globals (no import/export) so every
- * `gui/*.ts` file sees them. The file is listed in `gui/tsconfig.json`'s
+ * `src/gui/*.ts` file sees them. The file is listed in `src/gui/tsconfig.json`'s
  * `files`, alongside the Psychoscript contract declarations.
  *
- * `ThreadMessage` mirrors the server's `ThreadMessage` (src/rpc.ts) across the
+ * `ThreadMessage` mirrors the server's `ThreadMessage` (src/server/rpc.ts) across the
  * `opencode.threads` RPC; the GUI never opens threads.db, it talks to the RPC.
  */
 
@@ -23,7 +23,7 @@ interface ThreadMessage {
   toLabel: string;
 }
 
-/** The RPC result of `setNickname` (gui/rpc.ts). */
+/** The RPC result of `setNickname` (rpc.ts). */
 interface NicknameResult {
   ok: boolean;
   /** The new nickname, or `null` when it was removed (empty input). */
@@ -32,7 +32,7 @@ interface NicknameResult {
   error?: string;
 }
 
-/** The RPC client the chat body talks to (gui/rpc.ts). */
+/** The RPC client the chat body talks to (rpc.ts). */
 interface ThreadsRpcClient {
   timeline(input?: { limit?: number }): Promise<ThreadMessage[]>;
   setNickname(input: { sessionId: string; name: string }): Promise<NicknameResult>;
@@ -41,7 +41,7 @@ interface ThreadsRpcClient {
 /** The localized-string function the body receives (`I18n.T`). */
 type TFunc = (key: string, args?: Record<string, any>) => string;
 
-/** One participant of a conversation group, as the list row renders it (gui/groups.ts). */
+/** One participant of a conversation group, as the list row renders it (groups.ts). */
 interface GroupParticipant {
   id: string;
   /** `agent (model) - title` label, mirrored from the server's identity. */
@@ -50,7 +50,7 @@ interface GroupParticipant {
   project: string;
 }
 
-/** A conversation group: the participant pair, metadata and activity counters (gui/groups.ts). */
+/** A conversation group: the participant pair, metadata and activity counters (groups.ts). */
 interface ConversationGroup {
   /** Sorted participant ids joined with "|". */
   key: string;

@@ -20,8 +20,8 @@ const dbPath = join(tmpdir(), `threads-tool-${randomUUID()}.db`);
 process.env.THREADS_DB = dbPath;
 
 import { inboxTool, logTool, renameTool, sendTool, sessionsTool } from "../threads";
-import { onThreadChange } from "../src/events";
-import { requireStore, type Db } from "../src/store";
+import { onThreadChange } from "../src/server/events";
+import { requireStore, type Db } from "../src/server/store";
 
 let db: Db;
 
