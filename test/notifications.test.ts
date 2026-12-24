@@ -1,10 +1,10 @@
 /**
- * Server i18n tests (src/notifications.ts): locale resolution and the PT-BR /
+ * Server i18n tests (src/server/notifications.ts): locale resolution and the PT-BR /
  * EN-US tables with placeholder substitution and the EN-US fallback.
  */
 
 import { describe, expect, test } from "bun:test";
-import { notificationLocale, tn, type NotificationLocale } from "../src/notifications";
+import { notificationLocale, tn, type NotificationLocale } from "../src/server/notifications";
 
 describe("notificationLocale", () => {
   test("PT-* locales resolve to pt-br (case-insensitive)", () => {

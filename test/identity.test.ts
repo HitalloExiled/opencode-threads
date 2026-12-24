@@ -1,5 +1,5 @@
 /**
- * Contract tests for the session identity composition (src/identity.ts).
+ * Contract tests for the session identity composition (src/server/identity.ts).
  *
  * The human-facing label is `agent (model) - session` (Rafael, s10): the chat
  * UI and the tool outputs must name the agent AND the model behind it, with
@@ -8,7 +8,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { identityLabel, modelLabel, type SessionIdentity } from "../src/identity";
+import { identityLabel, modelLabel, type SessionIdentity } from "../src/server/identity";
 
 const entry = (over: Partial<SessionIdentity> = {}): SessionIdentity => ({
   id: "ses_x",

@@ -20,20 +20,26 @@
  * `opencode.threads` RPC (gui/rpc.ts).
  */
 
-// See gui/rpc.ts: the desktop GUI loader rejects `export =`; the IIFE keeps
-// top-level names file-local for tsc and `module.exports` for the host.
-import type { MultiSelectDeps, MultiSelectHandle, MultiSelectItem } from "opencode-shared/gui-psychoscript";
+// ESM sources bundled by esbuild into gui/dist/init.js (the only file the
+// Psychoscript VM loads). Host modules are named imports (external -> bare
+// require, no interop wrapper); opencode-shared is typed by its own d.ts.
+import {
+  box,
+  button,
+  col,
+  icon,
+  iconButton,
+  loader,
+  pill,
+  row,
+  splitPane,
+  surface,
+  text,
+  virtualList,
+} from "@opencode/ui";
+import { createMultiSelect, type MultiSelectItem } from "opencode-shared/gui-psychoscript";
 
-(function () {
-const ui = require("@opencode/ui");
-
-const { groupConversations, filterGroups } = require("./groups") as {
-  groupConversations(rows: ThreadMessage[], projects: Map<string, string>, mySessionId: string | null): ConversationGroup[];
-  filterGroups(groups: ConversationGroup[], participants: string[], projects: string[]): ConversationGroup[];
-};
-const { createMultiSelect } = require("opencode-shared/gui-psychoscript") as {
-  createMultiSelect(deps: MultiSelectDeps): MultiSelectHandle;
-};
+import { filterGroups, groupConversations } from "./groups";
 
 /** Per-session identity colours (the app's avatar palette, hashed by session id). */
 const AVATAR_COLORS: Color[] = [
@@ -81,7 +87,7 @@ interface ChatBodyDeps {
   T: TFunc;
 }
 
-function createChatBody(deps: ChatBodyDeps) {
+export function createChatBody(deps: ChatBodyDeps) {
   const { ctx, api, T } = deps;
   const { Sessions, Store, I18n, Dialog, Toast } = ctx.services;
   const sig = ctx.CreateSignal();
@@ -306,12 +312,12 @@ function createChatBody(deps: ChatBodyDeps) {
   /* ---------- nodes ---------- */
 
   function headerNode(view: View, groupCount: number): UiNode {
-    return ui.col({ w: "full", gap: 6, pad: 12 }, [
-      ui.row({ w: "full", gap: 8, align: "center" }, [
-        ui.icon("threads", { size: 16, color: "text-weak" }),
-        ui.text(T("chat.title"), { size: 15, weight: "semibold", color: "text-strong" }),
-        ui.box({ grow: 1 }),
-        ui.iconButton({
+    return col({ w: "full", gap: 6, pad: 12 }, [
+      row({ w: "full", gap: 8, align: "center" }, [
+        icon("threads", { size: 16, color: "text-weak" }),
+        text(T("chat.title"), { size: 15, weight: "semibold", color: "text-strong" }),
+        box({ grow: 1 }),
+        iconButton({
           key: "threads-refresh",
           icon: "outline-rotate-clockwise",
           label: T("refresh"),
@@ -320,29 +326,29 @@ function createChatBody(deps: ChatBodyDeps) {
           onPress: view.Handler(() => void load()),
         }),
       ]),
-      ui.row({ w: "full", gap: 8, align: "center" }, [
+      row({ w: "full", gap: 8, align: "center" }, [
         msParticipants.trigger(view),
         msProjects.trigger(view),
-        ui.box({ grow: 1 }),
+        box({ grow: 1 }),
         groupCount > 0
-          ? ui.text(T("list.groupCount", { count: groupCount }), { size: 12, color: "text-faint" })
+          ? text(T("list.groupCount", { count: groupCount }), { size: 12, color: "text-faint" })
           : null,
       ]),
     ]);
   }
 
   function emptyNode(): UiNode {
-    return ui.col({ w: "full", grow: 1, gap: 4, align: "center", justify: "center" }, [
-      ui.icon("threads", { size: 24, color: "icon-weaker" }),
-      ui.text(T("empty.title"), { size: 14, weight: "medium", color: "text-strong", textAlign: "center" }),
-      ui.text(T("empty.hint"), { size: 12, color: "text-weak", textAlign: "center" }),
+    return col({ w: "full", grow: 1, gap: 4, align: "center", justify: "center" }, [
+      icon("threads", { size: 24, color: "icon-weaker" }),
+      text(T("empty.title"), { size: 14, weight: "medium", color: "text-strong", textAlign: "center" }),
+      text(T("empty.hint"), { size: 12, color: "text-weak", textAlign: "center" }),
     ]);
   }
 
   function filteredEmptyNode(): UiNode {
-    return ui.col({ w: "full", grow: 1, gap: 4, align: "center", justify: "center", pad: 12 }, [
-      ui.icon("threads", { size: 20, color: "icon-weaker" }),
-      ui.text(T("list.emptyFiltered"), { size: 13, color: "text-weak", textAlign: "center", wrap: true }),
+    return col({ w: "full", grow: 1, gap: 4, align: "center", justify: "center", pad: 12 }, [
+      icon("threads", { size: 20, color: "icon-weaker" }),
+      text(T("list.emptyFiltered"), { size: 13, color: "text-weak", textAlign: "center", wrap: true }),
     ]);
   }
 
@@ -351,31 +357,31 @@ function createChatBody(deps: ChatBodyDeps) {
     const p1 = g.participants[0]!;
     const p2 = g.participants[1] ?? null;
     const lines: (UiNode | null)[] = [
-      ui.row({ w: "full", gap: 6, align: "center" }, [
-        ui.box({ w: 8, h: 8, radius: 4, fill: sessionColor(p1.id) }),
-        ui.text(p1.label, { size: 12, weight: "semibold", color: "text-strong", grow: 1, truncate: true }),
+      row({ w: "full", gap: 6, align: "center" }, [
+        box({ w: 8, h: 8, radius: 4, fill: sessionColor(p1.id) }),
+        text(p1.label, { size: 12, weight: "semibold", color: "text-strong", grow: 1, truncate: true }),
         g.unread > 0
-          ? ui.pill({ text: T("group.unread", { count: g.unread }), tone: "warning" })
+          ? pill({ text: T("group.unread", { count: g.unread }), tone: "warning" })
           : null,
       ]),
     ];
     if (p2) {
       lines.push(
-        ui.row({ w: "full", gap: 6, align: "center" }, [
-          ui.box({ w: 8, h: 8, radius: 4, fill: sessionColor(p2.id) }),
-          ui.text(p2.label, { size: 12, color: "text-base", grow: 1, truncate: true }),
+        row({ w: "full", gap: 6, align: "center" }, [
+          box({ w: 8, h: 8, radius: 4, fill: sessionColor(p2.id) }),
+          text(p2.label, { size: 12, color: "text-base", grow: 1, truncate: true }),
         ]),
       );
     }
     lines.push(
-      ui.row({ w: "full", gap: 6, align: "center" }, [
-        ui.text(timeLabel(g.lastAt), { size: 11, color: "text-weaker" }),
-        ui.box({ grow: 1 }),
-        g.noReply ? ui.pill({ text: T("chip.noReply"), tone: "accent" }) : null,
-        ui.text(T("messageCount", { count: g.count }), { size: 11, color: "text-faint" }),
+      row({ w: "full", gap: 6, align: "center" }, [
+        text(timeLabel(g.lastAt), { size: 11, color: "text-weaker" }),
+        box({ grow: 1 }),
+        g.noReply ? pill({ text: T("chip.noReply"), tone: "accent" }) : null,
+        text(T("messageCount", { count: g.count }), { size: 11, color: "text-faint" }),
       ]),
     );
-    return ui.col(
+    return col(
       {
         key: `threads-group-${g.key}`,
         w: "full",
@@ -394,12 +400,12 @@ function createChatBody(deps: ChatBodyDeps) {
   }
 
   function listPane(view: View, filtered: ConversationGroup[], groups: ConversationGroup[]): UiNode {
-    return ui.col({ w: "full", grow: 1, pad: 8, gap: 4, fill: "surface-2" }, [
+    return col({ w: "full", grow: 1, pad: 8, gap: 4, fill: "surface-2" }, [
       groups.length === 0
         ? emptyNode()
         : filtered.length === 0
           ? filteredEmptyNode()
-          : ui.virtualList({
+          : virtualList({
               key: "threads-groups",
               w: "full",
               grow: 1,
@@ -420,12 +426,12 @@ function createChatBody(deps: ChatBodyDeps) {
     const quote = ref
       ? ref.text.slice(0, CITATION_LIMIT) + (ref.text.length > CITATION_LIMIT ? "…" : "")
       : T("replyNotFound");
-    return ui.col({ w: "full", gap: 2, pad: 6, radius: 6, fill: "surface-2" }, [
-      ui.row({ w: "full", gap: 4, align: "center" }, [
-        ui.icon("corner-down-right", { size: 11, color: "text-weaker" }),
-        ui.text(head, { size: 11, color: "text-weak" }),
+    return col({ w: "full", gap: 2, pad: 6, radius: 6, fill: "surface-2" }, [
+      row({ w: "full", gap: 4, align: "center" }, [
+        icon("corner-down-right", { size: 11, color: "text-weaker" }),
+        text(head, { size: 11, color: "text-weak" }),
       ]),
-      ui.text(quote, { size: 11, color: "text-weak", wrap: true }),
+      text(quote, { size: 11, color: "text-weak", wrap: true }),
     ]);
   }
 
@@ -441,22 +447,22 @@ function createChatBody(deps: ChatBodyDeps) {
     // Header: sender (colour dot + name), timestamp, read chip. The group header
     // already lists both participants, so the per-message From → To is redundant.
     children.push(
-      ui.row({ w: "full", gap: 6, align: "center" }, [
-        ui.box({ w: 8, h: 8, radius: 4, fill: fromColor }),
-        ui.text(msg.fromLabel, { size: 12, weight: "semibold", color: "text-strong" }),
-        ui.box({ grow: 1 }),
-        ui.text(timeLabel(msg.createdAt), { size: 11, color: "text-weaker" }),
-        ui.pill({ text: T(msg.read ? "chip.read" : "chip.unread"), tone: msg.read ? "success" : "warning" }),
+      row({ w: "full", gap: 6, align: "center" }, [
+        box({ w: 8, h: 8, radius: 4, fill: fromColor }),
+        text(msg.fromLabel, { size: 12, weight: "semibold", color: "text-strong" }),
+        box({ grow: 1 }),
+        text(timeLabel(msg.createdAt), { size: 11, color: "text-weaker" }),
+        pill({ text: T(msg.read ? "chip.read" : "chip.unread"), tone: msg.read ? "success" : "warning" }),
       ]),
     );
 
     // Body: the full text, collapsed behind "show more" when long.
     const bodyChildren: (UiNode | null)[] = [
-      ui.text(shownText, { size: 13, color: "text-base", wrap: true }),
+      text(shownText, { size: 13, color: "text-base", wrap: true }),
     ];
     if (longText) {
       bodyChildren.push(
-        ui.button({
+        button({
           key: `threads-expand-${msg.id}`,
           text: T(isExpanded ? "showLess" : "showMore"),
           size: "small",
@@ -465,21 +471,21 @@ function createChatBody(deps: ChatBodyDeps) {
         }),
       );
     }
-    children.push(ui.col({ w: "full", gap: 4 }, bodyChildren));
+    children.push(col({ w: "full", gap: 4 }, bodyChildren));
 
     // Footer: noReply chip and the replyTo citation, when present.
     const footerChildren: (UiNode | null)[] = [];
     if (msg.noReply) {
-      footerChildren.push(ui.pill({ text: T("chip.noReply"), tone: "accent" }));
+      footerChildren.push(pill({ text: T("chip.noReply"), tone: "accent" }));
     }
     if (msg.replyTo != null) {
       footerChildren.push(citationNode(msg, byId));
     }
     if (footerChildren.length > 0) {
-      children.push(ui.row({ w: "full", gap: 6, align: "center", wrap: true }, footerChildren));
+      children.push(row({ w: "full", gap: 6, align: "center", wrap: true }, footerChildren));
     }
 
-    return ui.col({ key: `threads-msg-${msg.id}`, w: "full", gap: 6, pad: 10, radius: 8, fill: "surface-1" }, children);
+    return col({ key: `threads-msg-${msg.id}`, w: "full", gap: 6, pad: 10, radius: 8, fill: "surface-1" }, children);
   }
 
   /** The messages of one group, oldest first (the timeline is oldest-first). */
@@ -498,16 +504,16 @@ function createChatBody(deps: ChatBodyDeps) {
     narrow: boolean,
   ): UiNode {
     if (!group) {
-      return ui.col({ w: "full", grow: 1, gap: 4, align: "center", justify: "center" }, [
-        ui.icon("threads", { size: 24, color: "icon-weaker" }),
-        ui.text(T("conversation.hint"), { size: 13, color: "text-weak", textAlign: "center" }),
+      return col({ w: "full", grow: 1, gap: 4, align: "center", justify: "center" }, [
+        icon("threads", { size: 24, color: "icon-weaker" }),
+        text(T("conversation.hint"), { size: 13, color: "text-weak", textAlign: "center" }),
       ]);
     }
 
     const headerChildren: (UiNode | null)[] = [];
     if (narrow) {
       headerChildren.push(
-        ui.iconButton({
+        iconButton({
           key: "threads-back",
           icon: "arrow-left",
           label: T("back"),
@@ -523,7 +529,7 @@ function createChatBody(deps: ChatBodyDeps) {
     // nickname (the user can rename any session; agents rename themselves via
     // threads.rename). Empty answer removes it.
     const pencil = (p: GroupParticipant): UiNode =>
-      ui.iconButton({
+      iconButton({
         key: `threads-rename-${p.id}`,
         icon: "pencil-line",
         label: T("rename.button"),
@@ -532,30 +538,30 @@ function createChatBody(deps: ChatBodyDeps) {
         onPress: view.Handler(() => void renameParticipant(p)),
       });
     headerChildren.push(
-      ui.box({ w: 8, h: 8, radius: 4, fill: sessionColor(p1.id) }),
-      ui.text(p1.label, { size: 12, weight: "semibold", color: "text-strong", truncate: true }),
+      box({ w: 8, h: 8, radius: 4, fill: sessionColor(p1.id) }),
+      text(p1.label, { size: 12, weight: "semibold", color: "text-strong", truncate: true }),
       pencil(p1),
-      ui.icon("arrow-right", { size: 12, color: "text-weaker" }),
+      icon("arrow-right", { size: 12, color: "text-weaker" }),
     );
     if (p2) {
       headerChildren.push(
-        ui.box({ w: 8, h: 8, radius: 4, fill: sessionColor(p2.id) }),
-        ui.text(p2.label, { size: 12, color: "text-base", truncate: true }),
+        box({ w: 8, h: 8, radius: 4, fill: sessionColor(p2.id) }),
+        text(p2.label, { size: 12, color: "text-base", truncate: true }),
         pencil(p2),
       );
     }
-    headerChildren.push(ui.box({ grow: 1 }));
+    headerChildren.push(box({ grow: 1 }));
     if (group.unread > 0) {
-      headerChildren.push(ui.pill({ text: T("group.unread", { count: group.unread }), tone: "warning" }));
+      headerChildren.push(pill({ text: T("group.unread", { count: group.unread }), tone: "warning" }));
     }
 
     const msgs = messagesInGroup(group);
-    return ui.col({ w: "full", grow: 1, align: "center", pad: 12 }, [
+    return col({ w: "full", grow: 1, align: "center", pad: 12 }, [
       // The centered, capped column: the margin fix for wide screens.
-      ui.col({ w: "full", maxW: CONV_MAX_W, grow: 1, gap: 8 }, [
-        ui.row({ w: "full", gap: 6, align: "center", pad: 8, radius: 8, fill: "surface-1" }, headerChildren),
+      col({ w: "full", maxW: CONV_MAX_W, grow: 1, gap: 8 }, [
+        row({ w: "full", gap: 6, align: "center", pad: 8, radius: 8, fill: "surface-1" }, headerChildren),
         msgs.length > 0
-          ? ui.virtualList({
+          ? virtualList({
               key: "threads-chat",
               w: "full",
               grow: 1,
@@ -573,17 +579,17 @@ function createChatBody(deps: ChatBodyDeps) {
 
   function render(view: View): UiNode {
     if (loading && messages.length === 0) {
-      return ui.col({ w: "full", h: "full", fill: "bg-base", pad: 12 }, [
-        ui.row({ w: "full", grow: 1, gap: 8, align: "center", justify: "center" }, [
-          ui.loader({ size: 16 }),
-          ui.text(T("loading"), { size: 13, color: "text-weak" }),
+      return col({ w: "full", h: "full", fill: "bg-base", pad: 12 }, [
+        row({ w: "full", grow: 1, gap: 8, align: "center", justify: "center" }, [
+          loader({ size: 16 }),
+          text(T("loading"), { size: 13, color: "text-weak" }),
         ]),
       ]);
     }
     if (error !== "") {
-      return ui.col({ w: "full", h: "full", fill: "bg-base", pad: 12, gap: 8 }, [
-        ui.text(`${T("loadError")}: ${error}`, { size: 13, color: "status-danger", wrap: true }),
-        ui.button({
+      return col({ w: "full", h: "full", fill: "bg-base", pad: 12, gap: 8 }, [
+        text(`${T("loadError")}: ${error}`, { size: 13, color: "status-danger", wrap: true }),
+        button({
           key: "threads-retry",
           text: T("refresh"),
           size: "small",
@@ -604,7 +610,7 @@ function createChatBody(deps: ChatBodyDeps) {
     // The detection surface spans the body under the content: inert regions
     // fall through to it (the graph's proven pattern) and its events carry the
     // body width. No image, no handlers beyond the two width readers.
-    const detect = ui.surface({
+    const detect = surface({
       key: "threads-detect",
       w: "full",
       h: "full",
@@ -619,7 +625,7 @@ function createChatBody(deps: ChatBodyDeps) {
       ? selected
         ? conversationPane(view, selected, byId, true)
         : listPane(view, filtered, groups)
-      : ui.splitPane(
+      : splitPane(
           {
             key: "threads-split",
             w: "full",
@@ -632,11 +638,8 @@ function createChatBody(deps: ChatBodyDeps) {
           [listPane(view, filtered, groups), conversationPane(view, selected, byId, false)],
         );
 
-    return ui.col({ w: "full", h: "full", fill: "bg-base" }, [detect, header, body]);
+    return col({ w: "full", h: "full", fill: "bg-base" }, [detect, header, body]);
   }
 
   return { render, load };
 }
-
-module.exports = { createChatBody };
-})();

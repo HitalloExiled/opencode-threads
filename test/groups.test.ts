@@ -1,8 +1,10 @@
 /**
- * Tests for the pure conversation grouping (gui/groups.ts).
+ * Tests for the pure conversation grouping (src/gui/groups.ts).
  *
- * The module is loader-safe (IIFE + `module.exports`), so the test reaches it
- * through `require` and mirrors the shapes locally.
+ * The module is ESM (esbuild bundles it into the GUI). The test reaches it
+ * through `require` so the server-side typecheck — which lacks the Psychoscript
+ * ambient declarations — never pulls in the GUI sources; the shapes are
+ * mirrored locally.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -35,7 +37,7 @@ interface Group {
   noReply: boolean;
 }
 
-const { groupConversations, filterGroups } = require("../gui/groups") as {
+const { groupConversations, filterGroups } = require("../src/gui/groups") as {
   groupConversations(rows: Row[], projects: Map<string, string>, my: string | null): Group[];
   filterGroups(groups: Group[], participants: string[], projects: string[]): Group[];
 };

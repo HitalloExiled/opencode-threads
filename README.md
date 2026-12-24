@@ -37,10 +37,11 @@ session).
 ## GUI
 
 A global chat (Psychoscript contract, `./gui-experimental`), opened from a
-sidebar entry below **Automation**. Direct-message bubbles: sender (session
-title + per-session colour), timestamp, direction, full inline text with
-"see more", reply citation, and unread/read + noReply chips. The GUI talks to
-the server only through the `opencode.threads` RPC.
+sidebar entry (the `sidebar.header` slot, at the top of the sidebar). Direct-message
+bubbles: sender (session title + per-session colour), timestamp, direction, full
+inline text with "see more", reply citation, and unread/read + noReply chips. The
+list is grouped per conversation pair and filtered by participant/project
+multiselects. The GUI talks to the server only through the `opencode.threads` RPC.
 
 ## Data
 
@@ -54,9 +55,9 @@ Run from the plugin directory (`plugins/threads/`):
 
 ```bash
 npm install --legacy-peer-deps   # once
-bun run typecheck                # tsc --noEmit → index.ts + threads.ts + src/**
-bun run typecheck:gui            # tsc -p gui/tsconfig.json --noEmit → gui/**
-bun run gui:build                # tsc -p gui/tsconfig.json → gui/dist/*.js
+bun run typecheck                # tsc --noEmit → index.ts + threads.ts + src/server/**
+bun run typecheck:gui            # tsc -p src/gui/tsconfig.json --noEmit → src/gui/**
+bun run gui:build                # esbuild src/gui/init.ts → gui/dist/init.js (single CJS bundle)
 ```
 
 From the parent `opencode-tools/`:
@@ -66,9 +67,12 @@ bun test plugins/threads/test    # bun tests (parent owns the test script)
 bun run typecheck                # plugins/**/*.ts
 ```
 
-The GUI is written in TypeScript and compiled to CommonJS by `tsc` (the Psychoscript
-contract requires a `.js` entry). Locales stay JSON (`gui/locales/br.json` +
-`en.json`), no build step.
+The GUI is written in TypeScript (`src/gui/*.ts`) and bundled to a single CommonJS
+`gui/dist/init.js` by **esbuild** — the only GUI compiler (the Psychoscript contract
+requires a `.js` entry; the sources are ESM and the entry ends with
+`module.exports = defineWindow(...)`). The shared GUI kit is consumed via a typed
+named import (`opencode-shared/gui-psychoscript`), inlined at build time. Locales stay
+JSON (`gui/locales/br.json` + `en.json`), no build step.
 
 ## Git workflow (two-part)
 

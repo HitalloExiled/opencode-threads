@@ -12,8 +12,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "typecheck:gui": "tsc -p gui/tsconfig.json --noEmit",
-    "gui:build": "rm -rf gui/dist && mkdir -p gui/dist && node -e 'require(\"fs\").writeFileSync(\"gui/dist/package.json\", JSON.stringify({ type: \"commonjs\" }))' && esbuild gui/init.ts --bundle --platform=node --format=cjs --target=es2022 --outfile=gui/dist/init.js --external:@opencode/plugin --external:@opencode/ui --log-level=warning",
+    "typecheck:gui": "tsc -p src/gui/tsconfig.json --noEmit",
+    "gui:build": "rm -rf gui/dist && esbuild src/gui/init.ts --bundle --platform=node --format=cjs --target=es2022 --outfile=gui/dist/init.js --external:@opencode/plugin --external:@opencode/ui --log-level=warning",
     "test": "bun test test"
   },
   "dependencies": {

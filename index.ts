@@ -15,9 +15,9 @@
  * - GUI: the global chat (./gui), over the same SQLite threads.db.
  */
 import { Plugin } from "@opencode/plugin";
-import { onThreadChange } from "./src/events.js";
-import { onCompaction, onContext } from "./src/inject.js";
-import { createRpcHandlers, ThreadsRpc } from "./src/rpc.js";
+import { onThreadChange } from "./src/server/events.js";
+import { onCompaction, onContext } from "./src/server/inject.js";
+import { createRpcHandlers, ThreadsRpc } from "./src/server/rpc.js";
 import {
   THREADS_NAMESPACE,
   inboxTool,

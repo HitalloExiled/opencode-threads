@@ -8,18 +8,20 @@
  * The dialog title is static, so it is re-registered on locale change
  * (withdraw + re-add, the official pattern). The sidebar slot has a dynamic
  * render and is registered once.
+ *
+ * ESM sources bundled by esbuild into the single gui/dist/init.js the
+ * Psychoscript VM loads. The entry keeps the contract shape — `module.exports =
+ * defineWindow(...)` (the host reads module.exports directly, no default
+ * unwrap). Host modules are named imports (external -> bare require, no
+ * interop wrapper).
  */
+import { defineWindow } from "@opencode/plugin";
+import { icon, row, text } from "@opencode/ui";
 
-// See gui/rpc.ts: the desktop GUI loader rejects `export =`; the IIFE keeps
-// top-level names file-local for tsc and `module.exports` for the host.
-(function () {
-const plugin = require("@opencode/plugin");
-const ui = require("@opencode/ui");
+import { createRpc } from "./rpc";
+import { createChatBody } from "./body";
 
-const { createRpc } = require("./rpc");
-const { createChatBody } = require("./body");
-
-module.exports = plugin.defineWindow((ctx) => {
+module.exports = defineWindow((ctx) => {
   const { Sessions, Server, Servers, Dialog, I18n } = ctx.services;
 
   const T: TFunc = (key, args) => I18n.T(key, args);
@@ -83,7 +85,7 @@ module.exports = plugin.defineWindow((ctx) => {
     // (the top strip) for the entry.
     at: "sidebar.header",
     render: (view) =>
-      ui.row(
+      row(
         { w: "full", gap: 8, align: "center", py: 6, px: 8, radius: 6, hover: "surface-hover", press: "surface-press" },
         {
           key: "threads-sidebar-entry",
@@ -98,8 +100,8 @@ module.exports = plugin.defineWindow((ctx) => {
         [
           // Plugin-owned icon (gui/icons/threads.svg wins over the app's,
           // contract 1.21): two bubbles = direct messages between sessions.
-          ui.icon("threads", { size: 14, color: "text-weak" }),
-          ui.text(T("sidebar.label"), { size: 13, color: "text-base" }),
+          icon("threads", { size: 14, color: "text-weak" }),
+          text(T("sidebar.label"), { size: 13, color: "text-base" }),
         ],
       ),
   });
@@ -116,4 +118,3 @@ module.exports = plugin.defineWindow((ctx) => {
     if (Dialog.IsOpen("chat")) void body.load();
   });
 });
-})();

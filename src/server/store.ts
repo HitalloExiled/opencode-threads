@@ -13,7 +13,7 @@
  * plain Node all ship it, so there is a single backend everywhere.
  *
  * Errors are returned as machine-readable codes (never display strings): the
- * tool layer localizes them through `src/notifications.ts` (PT-BR + EN-US).
+ * tool layer localizes them through `src/server/notifications.ts` (PT-BR + EN-US).
  */
 
 import { mkdirSync } from "node:fs"
