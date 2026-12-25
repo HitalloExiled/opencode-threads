@@ -267,6 +267,23 @@ describe("threads.inbox", () => {
     expect(res.content).toContain("[no reply]");
     expect(res.content).toContain("[reply #");
   });
+
+  test("shows the sender's session id so the agent can reply directly", async () => {
+    const { ctx } = makeCtx({
+      sessions: [{ id: "ses_alpha", title: "Alpha" }, { id: "ses_beta", title: "Beta" }],
+    });
+    await sendTool(ctx).execute({ to: "ses_beta", text: "hi B" }, toolCtx("ses_alpha"));
+    const res = await inboxTool(ctx).execute({}, toolCtx("ses_beta"));
+    expect(res.content).toContain("ses_alpha");
+  });
+
+  test("shows the id once when the label already is the id (no title/agent)", async () => {
+    const { ctx } = makeCtx({ sessions: [{ id: "ses_x" }, { id: "ses_y" }] });
+    await sendTool(ctx).execute({ to: "ses_y", text: "hi" }, toolCtx("ses_x"));
+    const res = await inboxTool(ctx).execute({}, toolCtx("ses_y"));
+    expect(res.content).toContain("ses_x");
+    expect(res.content).not.toContain("ses_x (ses_x)");
+  });
 });
 
 /* ------------------------------------------------------------------ */
@@ -283,6 +300,15 @@ describe("threads.log", () => {
     expect(res.metadata?.count).toBe(2);
     expect(res.content).toContain("ab1");
     expect(res.content).toContain("ba1");
+  });
+
+  test("shows the sender's session id in the history", async () => {
+    const { ctx } = makeCtx({
+      sessions: [{ id: "ses_alpha", title: "Alpha" }, { id: "ses_beta", title: "Beta" }],
+    });
+    await sendTool(ctx).execute({ to: "ses_beta", text: "ab" }, toolCtx("ses_alpha"));
+    const res = await logTool(ctx).execute({}, toolCtx("ses_beta"));
+    expect(res.content).toContain("ses_alpha");
   });
 
   test("reports when there is no history", async () => {
