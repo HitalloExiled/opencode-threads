@@ -128,11 +128,14 @@ The ambient contract types come from
 `@opencode/plugin/gui-experimental/opencode.d.ts` (wired by `src/gui/tsconfig.json`,
 which also maps `opencode-shared/gui-psychoscript` into `node_modules`).
 
-The sidebar entry lands via `ctx.AddSlot`. threads uses `sidebar.header` (the top
-strip of the sidebar, above the built-in items) — validated on the desktop; it is
-visible only when the sidebar is open. (`sidebar.header` / `sidebar.section` /
-`sidebar.footer` placement is mapped empirically on the desktop, not documented in
-the contract.)
+The sidebar entry lands via `ctx.AddSlot`. threads uses `sidebar.section` (plugin
+rows stacked above the built-in items) — validated on the desktop; it is visible
+only when the sidebar is open. `sidebar.header` was the first home, but the host
+renders a **single** entry there (measured on desktop 2.6.7: two slots in one
+plugin collapse to one; across plugins only the last registered survives), so
+every plugin entry lives in `sidebar.section`. (`sidebar.header` /
+`sidebar.section` / `sidebar.footer` placement is mapped empirically on the
+desktop, not documented in the contract.)
 
 ## Build
 
