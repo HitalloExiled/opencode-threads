@@ -76,14 +76,12 @@ module.exports = defineWindow((ctx) => {
 
   // A row in the sidebar that opens the global Threads overlay. The slot and
   // the label were mapped/renamed on the desktop (s10, Rafael).
+  // sidebar.header was the first home, but the host renders a single entry
+  // there (measured on the desktop 2.6.7); the entries moved to
+  // sidebar.section, which stacks plugin rows above the built-in items.
   ctx.AddSlot({
     id: "sidebar-entry",
-    // Empirical (desktop 2.6.4, layout=Sidebar, mapped on screen in s10):
-    // sidebar.section renders at the TOP of the section group (above
-    // Automations) and `order` does not move it against the built-in items;
-    // sidebar.footer lands at the window bottom. Rafael chose sidebar.header
-    // (the top strip) for the entry.
-    at: "sidebar.header",
+    at: "sidebar.section",
     render: (view) =>
       row(
         { w: "full", gap: 8, align: "center", py: 6, px: 8, radius: 6, hover: "surface-hover", press: "surface-press" },
